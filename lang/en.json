@@ -1,0 +1,42 @@
+{
+  "LOREKEEPER": {
+    "Title": "Lorekeeper",
+    "Controls": {
+      "Open": "Open Lorekeeper Codex"
+    },
+    "Tabs": {
+      "journal": "Journal",
+      "quests": "Quest Log",
+      "discoveries": "Discoveries",
+      "threats": "Threats",
+      "characters": "Characters"
+    },
+    "Settings": {
+      "ThemeName": "Codex Theme",
+      "ThemeHint": "Visual theme applied to Lorekeeper for all users in this world.",
+      "DisplayModeName": "Display Mode",
+      "DisplayModeHint": "Choose between true 100% fullscreen or a centered overlay window.",
+      "DisplayModeFullscreen": "Fullscreen (100%)",
+      "DisplayModeOverlay": "Centered Overlay (94% × 92%)",
+      "HideFolderGmName": "Hide Lorekeeper Folder from GM Sidebar",
+      "HideFolderGmHint": "Hides the managed Lorekeeper folder from the native Journal sidebar for the GM (always hidden for players).",
+      "DiscoverySoundName": "Discovery Sound",
+      "DiscoverySoundHint": "Play a subtle sound effect when the GM reveals a new Lorekeeper entry or update."
+    },
+    "Themes": {
+      "clay-ember": "Clay & Ember"
+    },
+    "Actions": {
+      "NewEntry": "New Entry",
+      "NewBlock": "Add Block",
+      "Reveal": "Reveal",
+      "Hide": "Hide",
+      "SilentMode": "Silent Mode",
+      "Close": "Close",
+      "SearchPlaceholder": "Search codex..."
+    },
+    "Toast": {
+      "Updated": "Lorekeeper Updated — {tab}: {name}"
+    }
+  }
+}

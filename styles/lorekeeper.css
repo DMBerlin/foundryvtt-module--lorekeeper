@@ -1,0 +1,29 @@
+/* Lorekeeper Base Layout Styles (Theme-Agnostic via --lk-* Tokens) */
+
+.lorekeeper-app {
+  color: var(--lk-text-primary);
+  font-family: var(--lk-font-body);
+  background: linear-gradient(
+    180deg,
+    var(--lk-bg-top) 0%,
+    var(--lk-bg-mid) 52%,
+    var(--lk-bg-bottom) 100%
+  );
+}
+
+.lorekeeper-app[data-display-mode="fullscreen"] {
+  width: 100vw !important;
+  height: 100vh !important;
+  top: 0 !important;
+  left: 0 !important;
+  border: none;
+  border-radius: 0;
+}
+
+.lorekeeper-app[data-display-mode="overlay"] {
+  width: 94vw !important;
+  height: 92vh !important;
+  border: 1px solid var(--lk-border-strong);
+  border-radius: 6px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+}

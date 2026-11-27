@@ -1,0 +1,42 @@
+{
+  "LOREKEEPER": {
+    "Title": "Lorekeeper",
+    "Controls": {
+      "Open": "Abrir Codex Lorekeeper"
+    },
+    "Tabs": {
+      "journal": "Journal",
+      "quests": "Quest Log",
+      "discoveries": "Discoveries",
+      "threats": "Threats",
+      "characters": "Characters"
+    },
+    "Settings": {
+      "ThemeName": "Tema do Codex",
+      "ThemeHint": "Tema visual aplicado ao Lorekeeper para todos os jogadores deste mundo.",
+      "DisplayModeName": "Modo de Exibição",
+      "DisplayModeHint": "Escolha entre tela cheia absoluta (100%) ou janela centralizada (overlay).",
+      "DisplayModeFullscreen": "Tela Cheia (100%)",
+      "DisplayModeOverlay": "Overlay Centralizado (94% × 92%)",
+      "HideFolderGmName": "Ocultar Pasta Lorekeeper na Sidebar do Mestre",
+      "HideFolderGmHint": "Oculta a pasta gerenciada do Lorekeeper na sidebar nativa de Diários para o Mestre (sempre oculta para jogadores).",
+      "DiscoverySoundName": "Som de Descoberta",
+      "DiscoverySoundHint": "Reproduz um efeito sonoro sutil quando o Mestre revela uma nova entrada ou atualização."
+    },
+    "Themes": {
+      "clay-ember": "Barro & Cinza"
+    },
+    "Actions": {
+      "NewEntry": "Nova Entrada",
+      "NewBlock": "Novo Bloco",
+      "Reveal": "Revelar",
+      "Hide": "Ocultar",
+      "SilentMode": "Modo Silencioso",
+      "Close": "Fechar",
+      "SearchPlaceholder": "Buscar no codex..."
+    },
+    "Toast": {
+      "Updated": "Lorekeeper Atualizado — {tab}: {name}"
+    }
+  }
+}

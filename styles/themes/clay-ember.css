@@ -1,0 +1,20 @@
+/* Lorekeeper Default Theme: Clay & Ember (The Witcher 3 inspired dark umber -> clay red) */
+
+.lorekeeper-app[data-theme="clay-ember"] {
+  --lk-bg-top: #1a120e;
+  --lk-bg-mid: #2a1813;
+  --lk-bg-bottom: #58231a;
+  --lk-surface: rgba(20, 13, 10, 0.82);
+  --lk-surface-elevated: rgba(34, 21, 16, 0.90);
+  --lk-surface-hover: rgba(48, 29, 21, 0.92);
+  --lk-border: rgba(196, 152, 92, 0.28);
+  --lk-border-strong: rgba(212, 166, 86, 0.58);
+  --lk-text-primary: #ebe0ce;
+  --lk-text-muted: #b59e82;
+  --lk-accent: #d4a656;
+  --lk-accent-soft: rgba(212, 166, 86, 0.16);
+  --lk-danger: #c44933;
+  --lk-success: #8fa176;
+  --lk-font-display: "Cinzel", Georgia, "Times New Roman", serif;
+  --lk-font-body: "Signika", system-ui, -apple-system, sans-serif;
+}
