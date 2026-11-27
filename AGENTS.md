@@ -68,14 +68,22 @@ Este documento instrumentaliza qualquer agente ou modelo de IA (Gemini, Claude, 
 
 ---
 
-## 4. Fluxo de Desenvolvimento, Testes & Deploy
+## 4. Fluxo de Desenvolvimento, Foundry Local, Symlink & Deploy
 
 Este repositório usa o padrão **Git `bare` + `worktrees`** em `t20-lorekeeper/` (`.bare/` + `.git` + worktrees irmãos como `main/`, `feat-*/`).
 
+### Ambiente Foundry VTT Local & Symlink
+- **Instalação do Foundry VTT v14 local:** `/Users/daniel/Documents/FoundryVTT/FoundryVTT-14.370` (iniciado via `make start-foundry` ou `node main.mjs`).
+- **Diretório de módulos (User Data):** `~/Library/Application Support/FoundryVTT/Data/modules/lorekeeper` (sobrescrevível via `FOUNDRY_DATA=...`).
+- **Symlink ativo:**
+  - `make deploy` — valida (`make check`), gera o bundle limpo em `dist/lorekeeper/` + `dist/lorekeeper.zip` e cria/atualiza o symlink `~/Library/Application Support/FoundryVTT/Data/modules/lorekeeper -> <worktree>/dist/lorekeeper`.
+  - `make link` — aponta o symlink direto para a raiz do worktree atual (`<worktree>`) para desenvolvimento com reload instantâneo (`F5` no navegador) sem regerar bundle.
+  - `make unlink` — remove o symlink do Foundry local.
+- **Envio para VM / Foundry na Nuvem:** copie a pasta `dist/lorekeeper/` (ou extraia `dist/lorekeeper.zip`) para `<FOUNDRY_DATA>/Data/modules/lorekeeper` na instância remota.
+
+### Validação Obrigatória
 Antes de encerrar qualquer tarefa ou fazer commit, execute e garanta **0 erros**:
 - `make check` (ou `make test`) — valida `module.json`, paridade de chaves `en.json` ↔ `pt-BR.json`, sintaxe `node --check` em todos os `.mjs` e roda `node --test tests/*.test.mjs`.
-- `make deploy` — executa `make check`, gera `dist/lorekeeper/` + `dist/lorekeeper.zip` e atualiza o symlink local do FoundryVTT 14.370 (`~/Library/Application Support/FoundryVTT/Data/modules/lorekeeper`).
-- `make link` — alterna o symlink direto para o worktree atual (reload instantâneo sem gerar bundle).
 
 ---
 
