@@ -18,7 +18,7 @@
     <div class="lk-form-row">
       <label>{{localize "LOREKEEPER.Fields.Image"}}</label>
       <div class="lk-file-input">
-        <input type="text" name="image" value="{{image}}" placeholder="path/to/image.webp" />
+        <input type="text" name="image" value="{{image}}" placeholder="{{localize 'LOREKEEPER.Fields.ImagePlaceholder'}}" />
         <button type="button" class="lk-btn" data-action="pickImage">
           <i class="fa-solid fa-file-image"></i>
         </button>
@@ -27,7 +27,7 @@
 
     <div class="lk-form-row">
       <label>{{localize "LOREKEEPER.Fields.ImageCredit"}}</label>
-      <input type="text" name="imageCredit" value="{{imageCredit}}" placeholder="Portrait by..." />
+      <input type="text" name="imageCredit" value="{{imageCredit}}" placeholder="{{localize 'LOREKEEPER.Fields.ImageCreditPlaceholder'}}" />
     </div>
   </div>
 
@@ -213,11 +213,11 @@
   <div class="lk-form-grid">
     <div class="lk-form-row">
       <label>{{localize "LOREKEEPER.Fields.Tags"}}</label>
-      <input type="text" name="tags" value="{{tags}}" placeholder="al-riyad, nobreza" />
+      <input type="text" name="tags" value="{{tags}}" placeholder="{{localize 'LOREKEEPER.Fields.TagsPlaceholder'}}" />
     </div>
     <div class="lk-form-row">
       <label>{{localize "LOREKEEPER.Editor.PrepTags"}}</label>
-      <input type="text" name="prepTags" value="{{prepTags}}" placeholder="ep01, sessao-02" />
+      <input type="text" name="prepTags" value="{{prepTags}}" placeholder="{{localize 'LOREKEEPER.Fields.PrepTagsPlaceholder'}}" />
     </div>
   </div>
 

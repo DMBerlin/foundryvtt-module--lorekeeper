@@ -5,11 +5,11 @@
       "Open": "Abrir Codex Lorekeeper"
     },
     "Tabs": {
-      "journal": "Journal",
-      "quests": "Quest Log",
-      "discoveries": "Discoveries",
-      "threats": "Threats",
-      "characters": "Characters"
+      "journal": "Diário",
+      "quests": "Missões",
+      "discoveries": "Descobertas",
+      "threats": "Ameaças",
+      "characters": "Personagens"
     },
     "Settings": {
       "ThemeName": "Tema do Codex",
@@ -84,7 +84,9 @@
       "EncounterNote": "Registro de Encontro / Descoberta",
       "EncounterNoteHint": "Ex.: Encontrada no Capítulo 1 — Caravançará das Três Luas.",
       "Image": "Imagem",
+      "ImagePlaceholder": "caminho/para/imagem.webp",
       "ImageCredit": "Legenda / Crédito da Arte",
+      "ImageCreditPlaceholder": "Arte por...",
       "ImageMode": "Enquadramento da Imagem",
       "Status": "Status",
       "Priority": "Prioridade",
@@ -97,6 +99,7 @@
       "Chapter": "Capítulo",
       "SessionNumber": "Sessão Nº",
       "InGameDate": "Data no Mundo / Marco",
+      "InGameDatePlaceholder": "Ex.: Cap. 1 — Cena 1.3",
       "Giver": "Origem / Contratante",
       "Objectives": "Objetivos",
       "ObjectiveText": "Descrição do objetivo...",
@@ -105,12 +108,15 @@
       "TraitText": "Detalhe descoberto pelo grupo...",
       "IsHandout": "Marcar como Handout / Prop",
       "Tags": "Tags (separadas por vírgula)",
+      "TagsPlaceholder": "ex.: capital, nobreza",
+      "PrepTagsPlaceholder": "ex.: ep01, sessao-02",
       "BlockTitle": "Título do Bloco",
       "Content": "Conteúdo Narrativo",
       "OverrideName": "Novo Nome",
       "OverrideSubtitle": "Novo Subtítulo",
       "OverrideImage": "Nova Imagem",
-      "OverrideStatus": "Novo Status"
+      "OverrideStatus": "Novo Status",
+      "OverrideStatusPlaceholder": "vivo / desaparecido / morto..."
     },
     "Editor": {
       "EntryTitle": "Entrada do Lorekeeper",
