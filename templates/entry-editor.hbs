@@ -1,0 +1,213 @@
+<div class="lk-editor-body">
+  <div class="lk-form-row">
+    <label>{{localize "LOREKEEPER.Fields.Name"}}</label>
+    <input type="text" name="name" value="{{name}}" required />
+  </div>
+
+  <div class="lk-form-row">
+    <label>{{localize "LOREKEEPER.Fields.Subtitle"}}</label>
+    <input type="text" name="subtitle" value="{{subtitle}}" />
+  </div>
+
+  <div class="lk-form-grid">
+    <div class="lk-form-row">
+      <label>{{localize "LOREKEEPER.Fields.Image"}}</label>
+      <div class="lk-file-input">
+        <input type="text" name="image" value="{{image}}" placeholder="path/to/image.webp" />
+        <button type="button" class="lk-btn" data-action="pickImage">
+          <i class="fa-solid fa-file-image"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="lk-form-row">
+      <label>{{localize "LOREKEEPER.Fields.ImageMode"}}</label>
+      <select name="imageMode">
+        {{#each imageModes}}
+          <option value="{{id}}" {{#if (eq id ../imageMode)}}selected{{/if}}>{{label}}</option>
+        {{/each}}
+      </select>
+    </div>
+  </div>
+
+  {{#if isJournal}}
+    <div class="lk-form-grid">
+      <div class="lk-form-row">
+        <label>{{localize "LOREKEEPER.Fields.Act"}}</label>
+        <input type="text" name="act" value="{{tabData.act}}" />
+      </div>
+      <div class="lk-form-row">
+        <label>{{localize "LOREKEEPER.Fields.Chapter"}}</label>
+        <input type="text" name="chapter" value="{{tabData.chapter}}" />
+      </div>
+      <div class="lk-form-row">
+        <label>{{localize "LOREKEEPER.Fields.SessionNumber"}}</label>
+        <input type="number" name="sessionNumber" value="{{tabData.sessionNumber}}" min="1" />
+      </div>
+      <div class="lk-form-row">
+        <label>{{localize "LOREKEEPER.Fields.InGameDate"}}</label>
+        <input type="text" name="inGameDate" value="{{tabData.inGameDate}}" />
+      </div>
+    </div>
+  {{/if}}
+
+  {{#if isQuest}}
+    <div class="lk-form-grid">
+      <div class="lk-form-row">
+        <label>{{localize "LOREKEEPER.Fields.Priority"}}</label>
+        <select name="priority">
+          {{#each questPriorities}}
+            <option value="{{id}}" {{#if (eq id ../tabData.priority)}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </div>
+      <div class="lk-form-row">
+        <label>{{localize "LOREKEEPER.Fields.Status"}}</label>
+        <select name="questStatus">
+          {{#each questStatuses}}
+            <option value="{{id}}" {{#if (eq id ../tabData.questStatus)}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </div>
+      <div class="lk-form-row">
+        <label>{{localize "LOREKEEPER.Fields.Giver"}}</label>
+        <input type="text" name="giverName" value="{{tabData.giverName}}" />
+      </div>
+    </div>
+
+    <div class="lk-subitems-editor">
+      <div class="lk-subitems-header">
+        <label>{{localize "LOREKEEPER.Fields.Objectives"}}</label>
+        <button type="button" class="lk-btn" data-action="addSubItem">
+          <i class="fa-solid fa-plus"></i> {{localize "LOREKEEPER.Actions.AddObjective"}}
+        </button>
+      </div>
+      {{#each subItems}}
+        <div class="lk-subitem-row" data-item-id="{{id}}">
+          <input type="text" data-field="text" value="{{text}}" placeholder="{{localize 'LOREKEEPER.Fields.ObjectiveText'}}" />
+          <select data-field="status">
+            <option value="active" {{#if (eq status 'active')}}selected{{/if}}>{{localize "LOREKEEPER.QuestStatus.active"}}</option>
+            <option value="completed" {{#if (eq status 'completed')}}selected{{/if}}>{{localize "LOREKEEPER.QuestStatus.completed"}}</option>
+            <option value="failed" {{#if (eq status 'failed')}}selected{{/if}}>{{localize "LOREKEEPER.QuestStatus.failed"}}</option>
+          </select>
+          <label class="lk-inline-check" title="{{localize 'LOREKEEPER.Actions.Reveal'}}">
+            <input type="checkbox" data-field="revealed" {{#if revealed}}checked{{/if}} />
+            <i class="fa-solid fa-eye"></i>
+          </label>
+          <button type="button" class="lk-mini-btn is-danger" data-action="removeSubItem" data-index="{{@index}}">
+            <i class="fa-solid fa-trash"></i>
+          </button>
+        </div>
+      {{/each}}
+    </div>
+  {{/if}}
+
+  {{#if isDiscovery}}
+    <div class="lk-form-grid">
+      <div class="lk-form-row">
+        <label>{{localize "LOREKEEPER.Fields.Category"}}</label>
+        <select name="subCategory">
+          {{#each discoveryCategories}}
+            <option value="{{id}}" {{#if (eq id ../tabData.subCategory)}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </div>
+      <div class="lk-form-row lk-checkbox-row">
+        <label class="lk-inline-check">
+          <input type="checkbox" name="isHandout" {{#if tabData.isHandout}}checked{{/if}} />
+          <span>{{localize "LOREKEEPER.Fields.IsHandout"}}</span>
+        </label>
+      </div>
+    </div>
+  {{/if}}
+
+  {{#if isThreat}}
+    <div class="lk-form-grid">
+      <div class="lk-form-row">
+        <label>{{localize "LOREKEEPER.Fields.ThreatType"}}</label>
+        <select name="threatType">
+          {{#each threatTypes}}
+            <option value="{{id}}" {{#if (eq id ../tabData.threatType)}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </div>
+      <div class="lk-form-row">
+        <label>{{localize "LOREKEEPER.Fields.Status"}}</label>
+        <select name="threatStatus">
+          {{#each threatStatuses}}
+            <option value="{{id}}" {{#if (eq id ../tabData.threatStatus)}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </div>
+    </div>
+
+    <div class="lk-subitems-editor">
+      <div class="lk-subitems-header">
+        <label>{{localize "LOREKEEPER.Fields.Traits"}}</label>
+        <button type="button" class="lk-btn" data-action="addSubItem">
+          <i class="fa-solid fa-plus"></i> {{localize "LOREKEEPER.Actions.AddTrait"}}
+        </button>
+      </div>
+      {{#each subItems}}
+        <div class="lk-subitem-row" data-item-id="{{id}}">
+          <input type="text" data-field="label" value="{{label}}" placeholder="{{localize 'LOREKEEPER.Fields.TraitLabel'}}" class="lk-trait-label-input" />
+          <input type="text" data-field="text" value="{{text}}" placeholder="{{localize 'LOREKEEPER.Fields.TraitText'}}" />
+          <label class="lk-inline-check" title="{{localize 'LOREKEEPER.Actions.Reveal'}}">
+            <input type="checkbox" data-field="revealed" {{#if revealed}}checked{{/if}} />
+            <i class="fa-solid fa-eye"></i>
+          </label>
+          <button type="button" class="lk-mini-btn is-danger" data-action="removeSubItem" data-index="{{@index}}">
+            <i class="fa-solid fa-trash"></i>
+          </button>
+        </div>
+      {{/each}}
+    </div>
+  {{/if}}
+
+  {{#if isCharacter}}
+    <div class="lk-form-grid">
+      <div class="lk-form-row">
+        <label>{{localize "LOREKEEPER.Fields.Status"}}</label>
+        <select name="status">
+          {{#each characterStatuses}}
+            <option value="{{id}}" {{#if (eq id ../status)}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </div>
+      <div class="lk-form-row">
+        <label>{{localize "LOREKEEPER.Fields.Disposition"}}</label>
+        <select name="disposition">
+          {{#each characterDispositions}}
+            <option value="{{id}}" {{#if (eq id ../tabData.disposition)}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </div>
+      <div class="lk-form-row">
+        <label>{{localize "LOREKEEPER.Fields.Affiliation"}}</label>
+        <input type="text" name="affiliation" value="{{tabData.affiliation}}" />
+      </div>
+      <div class="lk-form-row">
+        <label>{{localize "LOREKEEPER.Fields.Location"}}</label>
+        <input type="text" name="location" value="{{tabData.location}}" />
+      </div>
+    </div>
+  {{/if}}
+
+  <div class="lk-form-grid">
+    <div class="lk-form-row">
+      <label>{{localize "LOREKEEPER.Fields.Tags"}}</label>
+      <input type="text" name="tags" value="{{tags}}" placeholder="al-riyad, nobreza" />
+    </div>
+    <div class="lk-form-row">
+      <label>{{localize "LOREKEEPER.Editor.PrepTags"}}</label>
+      <input type="text" name="prepTags" value="{{prepTags}}" placeholder="ep01, sessao-02" />
+    </div>
+  </div>
+
+  <footer class="lk-editor-footer">
+    <button type="submit" class="lk-btn lk-btn-primary">
+      <i class="fa-solid fa-floppy-disk"></i>
+      <span>{{localize "LOREKEEPER.Actions.Save"}}</span>
+    </button>
+  </footer>
+</div>

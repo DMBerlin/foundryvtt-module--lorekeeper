@@ -26,14 +26,133 @@
     "Themes": {
       "clay-ember": "Barro & Cinza"
     },
+    "Filters": {
+      "all": "Todos",
+      "allPrep": "Todas as Tags de Preparo"
+    },
+    "ImageMode": {
+      "portrait": "Retrato (3:4)",
+      "medallion": "Medalhão (Circular)",
+      "banner": "Banner (Largo)"
+    },
+    "QuestPriority": {
+      "main": "Principal",
+      "side": "Secundária"
+    },
+    "QuestStatus": {
+      "active": "Ativa",
+      "completed": "Concluída",
+      "failed": "Falha"
+    },
+    "DiscoveryCategory": {
+      "places": "Lugares",
+      "factions": "Facções",
+      "lore": "Lore & Cultura",
+      "relics": "Relíquias & Itens",
+      "documents": "Documentos"
+    },
+    "ThreatType": {
+      "antagonist": "Antagonista",
+      "creature": "Criatura",
+      "faction": "Grupo Hostil",
+      "phenomenon": "Fenômeno"
+    },
+    "ThreatStatus": {
+      "active": "Ativa",
+      "defeated": "Derrotada",
+      "fled": "Em Fuga",
+      "unknown": "Desconhecida"
+    },
+    "CharacterStatus": {
+      "alive": "Vivo",
+      "missing": "Desaparecido",
+      "deceased": "Morto",
+      "unknown": "Desconhecido"
+    },
+    "Disposition": {
+      "ally": "Aliado",
+      "neutral": "Neutro",
+      "wary": "Desconfiado",
+      "hostile": "Hostil",
+      "unknown": "Desconhecido"
+    },
+    "Fields": {
+      "Name": "Nome",
+      "Subtitle": "Subtítulo / Epíteto",
+      "Image": "Imagem",
+      "ImageMode": "Enquadramento da Imagem",
+      "Status": "Status",
+      "Priority": "Prioridade",
+      "Category": "Categoria",
+      "ThreatType": "Tipo de Ameaça",
+      "Disposition": "Postura / Vínculo",
+      "Affiliation": "Afiliação / Facção",
+      "Location": "Localização",
+      "Act": "Ato",
+      "Chapter": "Capítulo",
+      "SessionNumber": "Sessão Nº",
+      "InGameDate": "Data no Mundo / Marco",
+      "Giver": "Origem / Contratante",
+      "Objectives": "Objetivos",
+      "ObjectiveText": "Descrição do objetivo...",
+      "Traits": "Pistas, Traços & Fraquezas Observadas",
+      "TraitLabel": "Rótulo (ex.: Fraqueza)",
+      "TraitText": "Detalhe descoberto pelo grupo...",
+      "IsHandout": "Marcar como Handout / Prop",
+      "Tags": "Tags (separadas por vírgula)",
+      "BlockTitle": "Título do Bloco",
+      "Content": "Conteúdo Narrativo",
+      "OverrideName": "Novo Nome",
+      "OverrideSubtitle": "Novo Subtítulo",
+      "OverrideImage": "Nova Imagem",
+      "OverrideStatus": "Novo Status"
+    },
+    "Editor": {
+      "EntryTitle": "Entrada do Lorekeeper",
+      "CreateEntry": "Nova Entrada do Codex",
+      "EditEntry": "Editar Entrada do Codex",
+      "BlockTitle": "Bloco Evolutivo",
+      "CreateBlock": "Novo Bloco Evolutivo",
+      "EditBlock": "Editar Bloco Evolutivo",
+      "PrepTags": "Tags de Preparo do GM (separadas por vírgula)",
+      "OverridesSummary": "Evolução de Identidade (opcional — aplicado ao revelar este bloco)"
+    },
     "Actions": {
       "NewEntry": "Nova Entrada",
       "NewBlock": "Novo Bloco",
+      "Edit": "Editar",
+      "Save": "Salvar",
+      "DeleteEntry": "Excluir Entrada",
+      "DeleteBlock": "Excluir Bloco",
       "Reveal": "Revelar",
       "Hide": "Ocultar",
-      "SilentMode": "Modo Silencioso",
+      "MoveUp": "Mover para cima",
+      "MoveDown": "Mover para baixo",
+      "SilentMode": "Modo Silencioso (sem toast ao revelar)",
+      "ToggleView": "Alternar Lista / Grade",
+      "AddObjective": "Adicionar Objetivo",
+      "AddTrait": "Adicionar Traço",
+      "CycleObjective": "Alternar estado do objetivo",
       "Close": "Fechar",
       "SearchPlaceholder": "Buscar no codex..."
+    },
+    "Labels": {
+      "Unread": "Atualização não lida",
+      "New": "Novo",
+      "Hidden": "Oculto",
+      "Locked": "Trancado",
+      "FutureOverrides": "Evolução futura",
+      "FutureOverridesHint": "Blocos trancados possuem alterações futuras de identidade (o cabeçalho exibe o último bloco revelado).",
+      "HasOverrides": "Altera identidade"
+    },
+    "Empty": {
+      "NoEntries": "Nenhuma entrada disponível nesta seção ainda.",
+      "NoBlocks": "Nenhum bloco narrativo registrado ainda.",
+      "SelectEntry": "Selecione uma entrada no painel à esquerda para ler."
+    },
+    "Confirm": {
+      "DeleteEntry": "Excluir permanentemente <strong>{name}</strong> e todos os seus blocos evolutivos?",
+      "DeleteBlock": "Excluir permanentemente este bloco evolutivo?"
     },
     "Toast": {
       "Updated": "Lorekeeper Atualizado — {tab}: {name}"

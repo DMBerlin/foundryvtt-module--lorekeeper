@@ -1,0 +1,207 @@
+<main class="lk-detail">
+  {{#if entry}}
+    <div class="lk-detail-scroll">
+      <section class="lk-hero is-mode-{{entry.flags.imageMode}}">
+        {{#if entry.effectiveImage}}
+          <div class="lk-hero-media">
+            <img src="{{entry.effectiveImage}}" alt="{{entry.effectiveName}}" />
+          </div>
+        {{/if}}
+
+        <div class="lk-hero-info">
+          <div class="lk-hero-eyebrow">
+            <span>{{entry.tabLabel}}</span>
+            {{#if entry.priorityLabel}}<span>• {{entry.priorityLabel}}</span>{{/if}}
+            {{#if entry.subCategoryLabel}}<span>• {{entry.subCategoryLabel}}</span>{{/if}}
+            {{#if entry.threatTypeLabel}}<span>• {{entry.threatTypeLabel}}</span>{{/if}}
+            {{#if entry.statusLabel}}
+              <span class="lk-status-pill is-{{entry.effectiveStatus}}">{{entry.statusLabel}}</span>
+            {{/if}}
+            {{#unless entry.revealed}}
+              <span class="lk-gm-pill"><i class="fa-solid fa-lock"></i> {{localize "LOREKEEPER.Labels.Hidden"}}</span>
+            {{/unless}}
+            {{#if entry.hasFutureOverrides}}
+              <span class="lk-gm-pill is-warn" title="{{localize 'LOREKEEPER.Labels.FutureOverridesHint'}}">
+                <i class="fa-solid fa-mask"></i> {{localize "LOREKEEPER.Labels.FutureOverrides"}}
+              </span>
+            {{/if}}
+          </div>
+
+          <h1 class="lk-hero-title">{{entry.effectiveName}}</h1>
+
+          {{#if entry.effectiveSubtitle}}
+            <p class="lk-hero-subtitle">{{entry.effectiveSubtitle}}</p>
+          {{/if}}
+
+          <div class="lk-hero-facts">
+            {{#if entry.isJournal}}
+              {{#if entry.flags.tabData.act}}<span><strong>{{localize "LOREKEEPER.Fields.Act"}}:</strong> {{entry.flags.tabData.act}}</span>{{/if}}
+              {{#if entry.flags.tabData.chapter}}<span><strong>{{localize "LOREKEEPER.Fields.Chapter"}}:</strong> {{entry.flags.tabData.chapter}}</span>{{/if}}
+              {{#if entry.flags.tabData.inGameDate}}<span><strong>{{localize "LOREKEEPER.Fields.InGameDate"}}:</strong> {{entry.flags.tabData.inGameDate}}</span>{{/if}}
+            {{/if}}
+            {{#if entry.isQuest}}
+              {{#if entry.flags.tabData.giverName}}<span><strong>{{localize "LOREKEEPER.Fields.Giver"}}:</strong> {{entry.flags.tabData.giverName}}</span>{{/if}}
+            {{/if}}
+            {{#if entry.isCharacter}}
+              {{#if entry.flags.tabData.affiliation}}<span><strong>{{localize "LOREKEEPER.Fields.Affiliation"}}:</strong> {{entry.flags.tabData.affiliation}}</span>{{/if}}
+              {{#if entry.flags.tabData.location}}<span><strong>{{localize "LOREKEEPER.Fields.Location"}}:</strong> {{entry.flags.tabData.location}}</span>{{/if}}
+              {{#if entry.dispositionLabel}}<span><strong>{{localize "LOREKEEPER.Fields.Disposition"}}:</strong> {{entry.dispositionLabel}}</span>{{/if}}
+            {{/if}}
+          </div>
+
+          {{#if entry.flags.tags.length}}
+            <div class="lk-tag-row">
+              {{#each entry.flags.tags}}
+                <span class="lk-tag">{{this}}</span>
+              {{/each}}
+            </div>
+          {{/if}}
+
+          {{#if isGM}}
+            <div class="lk-detail-gm-bar">
+              <button type="button" class="lk-btn" data-action="toggleRevealEntry" data-entry-id="{{entry.id}}">
+                <i class="fa-solid {{#if entry.revealed}}fa-eye-slash{{else}}fa-eye{{/if}}"></i>
+                <span>{{#if entry.revealed}}{{localize "LOREKEEPER.Actions.Hide"}}{{else}}{{localize "LOREKEEPER.Actions.Reveal"}}{{/if}}</span>
+              </button>
+              <button type="button" class="lk-btn" data-action="editEntry" data-entry-id="{{entry.id}}">
+                <i class="fa-solid fa-pen"></i>
+                <span>{{localize "LOREKEEPER.Actions.Edit"}}</span>
+              </button>
+              <button type="button" class="lk-btn lk-btn-primary" data-action="newBlock">
+                <i class="fa-solid fa-plus"></i>
+                <span>{{localize "LOREKEEPER.Actions.NewBlock"}}</span>
+              </button>
+              <button type="button" class="lk-btn lk-btn-danger" data-action="deleteEntry" data-entry-id="{{entry.id}}">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
+          {{/if}}
+        </div>
+      </section>
+
+      {{#if entry.isQuest}}
+        {{#if entry.flags.tabData.objectives.length}}
+          <section class="lk-subpanel">
+            <h2 class="lk-section-heading">{{localize "LOREKEEPER.Fields.Objectives"}}</h2>
+            <ul class="lk-objectives">
+              {{#each entry.flags.tabData.objectives}}
+                <li class="lk-objective is-{{status}} {{#unless revealed}}is-hidden{{/unless}}">
+                  {{#if ../../isGM}}
+                    <button type="button" class="lk-obj-check" data-action="cycleObjective" data-item-id="{{id}}" title="{{localize 'LOREKEEPER.Actions.CycleObjective'}}">
+                      <i class="fa-solid {{#if (eq status 'completed')}}fa-square-check{{else if (eq status 'failed')}}fa-square-xmark{{else}}fa-square{{/if}}"></i>
+                    </button>
+                  {{else}}
+                    <span class="lk-obj-check">
+                      <i class="fa-solid {{#if (eq status 'completed')}}fa-square-check{{else if (eq status 'failed')}}fa-square-xmark{{else}}fa-square{{/if}}"></i>
+                    </span>
+                  {{/if}}
+                  <span class="lk-obj-text">{{text}}</span>
+                  {{#if ../../isGM}}
+                    <button type="button" class="lk-mini-btn" data-action="toggleObjectiveReveal" data-item-id="{{id}}">
+                      <i class="fa-solid {{#if revealed}}fa-eye{{else}}fa-eye-slash{{/if}}"></i>
+                    </button>
+                  {{/if}}
+                </li>
+              {{/each}}
+            </ul>
+          </section>
+        {{/if}}
+      {{/if}}
+
+      {{#if entry.isThreat}}
+        {{#if entry.flags.tabData.traits.length}}
+          <section class="lk-subpanel">
+            <h2 class="lk-section-heading">{{localize "LOREKEEPER.Fields.Traits"}}</h2>
+            <ul class="lk-traits">
+              {{#each entry.flags.tabData.traits}}
+                <li class="lk-trait {{#unless revealed}}is-hidden{{/unless}}">
+                  <div class="lk-trait-body">
+                    {{#if label}}<strong class="lk-trait-label">{{label}}:</strong>{{/if}}
+                    <span>{{text}}</span>
+                  </div>
+                  {{#if ../../isGM}}
+                    <button type="button" class="lk-mini-btn" data-action="toggleTraitReveal" data-item-id="{{id}}">
+                      <i class="fa-solid {{#if revealed}}fa-eye{{else}}fa-eye-slash{{/if}}"></i>
+                    </button>
+                  {{/if}}
+                </li>
+              {{/each}}
+            </ul>
+          </section>
+        {{/if}}
+      {{/if}}
+
+      <section class="lk-blocks">
+        {{#if entry.blocks.length}}
+          {{#each entry.blocks}}
+            <article class="lk-block {{#unless revealed}}is-hidden{{/unless}} {{#if isNew}}is-new{{/if}}">
+              <header class="lk-block-header">
+                <div class="lk-block-heading">
+                  <h3>{{name}}</h3>
+                  {{#if inGameDate}}<span class="lk-block-date">{{inGameDate}}</span>{{/if}}
+                  {{#if isNew}}<span class="lk-new-pill">{{localize "LOREKEEPER.Labels.New"}}</span>{{/if}}
+                  {{#unless revealed}}
+                    <span class="lk-gm-pill"><i class="fa-solid fa-lock"></i> {{localize "LOREKEEPER.Labels.Locked"}}</span>
+                  {{/unless}}
+                  {{#if (and ../isGM hasOverrides)}}
+                    <span class="lk-gm-pill is-warn"><i class="fa-solid fa-mask"></i> {{localize "LOREKEEPER.Labels.HasOverrides"}}</span>
+                  {{/if}}
+                </div>
+
+                {{#if ../isGM}}
+                  <div class="lk-block-actions">
+                    <button
+                      type="button"
+                      class="lk-mini-btn"
+                      data-action="toggleRevealBlock"
+                      data-block-id="{{id}}"
+                      title="{{#if revealed}}{{localize 'LOREKEEPER.Actions.Hide'}}{{else}}{{localize 'LOREKEEPER.Actions.Reveal'}}{{/if}}"
+                    >
+                      <i class="fa-solid {{#if revealed}}fa-eye{{else}}fa-eye-slash{{/if}}"></i>
+                    </button>
+                    {{#unless isFirst}}
+                      <button type="button" class="lk-mini-btn" data-action="moveBlockUp" data-block-id="{{id}}">
+                        <i class="fa-solid fa-chevron-up"></i>
+                      </button>
+                    {{/unless}}
+                    {{#unless isLast}}
+                      <button type="button" class="lk-mini-btn" data-action="moveBlockDown" data-block-id="{{id}}">
+                        <i class="fa-solid fa-chevron-down"></i>
+                      </button>
+                    {{/unless}}
+                    <button type="button" class="lk-mini-btn" data-action="editBlock" data-block-id="{{id}}">
+                      <i class="fa-solid fa-pen"></i>
+                    </button>
+                    <button type="button" class="lk-mini-btn is-danger" data-action="deleteBlock" data-block-id="{{id}}">
+                      <i class="fa-solid fa-trash"></i>
+                    </button>
+                  </div>
+                {{/if}}
+              </header>
+
+              <div class="lk-block-content">
+                {{{enrichedContent}}}
+              </div>
+            </article>
+          {{/each}}
+        {{else}}
+          <div class="lk-empty-blocks">
+            <p>{{localize "LOREKEEPER.Empty.NoBlocks"}}</p>
+            {{#if isGM}}
+              <button type="button" class="lk-btn lk-btn-primary" data-action="newBlock">
+                <i class="fa-solid fa-plus"></i>
+                <span>{{localize "LOREKEEPER.Actions.NewBlock"}}</span>
+              </button>
+            {{/if}}
+          </div>
+        {{/if}}
+      </section>
+    </div>
+  {{else}}
+    <div class="lk-empty-detail">
+      <i class="fa-solid fa-book-atlas"></i>
+      <h2>{{localize "LOREKEEPER.Title"}}</h2>
+      <p>{{localize "LOREKEEPER.Empty.SelectEntry"}}</p>
+    </div>
+  {{/if}}
+</main>

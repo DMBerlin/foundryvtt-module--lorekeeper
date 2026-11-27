@@ -1,0 +1,51 @@
+<div class="lk-editor-body">
+  <div class="lk-form-grid">
+    <div class="lk-form-row">
+      <label>{{localize "LOREKEEPER.Fields.BlockTitle"}}</label>
+      <input type="text" name="name" value="{{name}}" required />
+    </div>
+    <div class="lk-form-row">
+      <label>{{localize "LOREKEEPER.Fields.InGameDate"}}</label>
+      <input type="text" name="inGameDate" value="{{inGameDate}}" placeholder="Cap. 1 — Cena 1.3" />
+    </div>
+  </div>
+
+  <div class="lk-form-row">
+    <label>{{localize "LOREKEEPER.Fields.Content"}}</label>
+    <prose-mirror name="content" value="{{content}}" toggled="false"></prose-mirror>
+  </div>
+
+  <details class="lk-overrides-details">
+    <summary>{{localize "LOREKEEPER.Editor.OverridesSummary"}}</summary>
+    <div class="lk-form-grid">
+      <div class="lk-form-row">
+        <label>{{localize "LOREKEEPER.Fields.OverrideName"}}</label>
+        <input type="text" name="overrides.name" value="{{overrides.name}}" />
+      </div>
+      <div class="lk-form-row">
+        <label>{{localize "LOREKEEPER.Fields.OverrideSubtitle"}}</label>
+        <input type="text" name="overrides.subtitle" value="{{overrides.subtitle}}" />
+      </div>
+      <div class="lk-form-row">
+        <label>{{localize "LOREKEEPER.Fields.OverrideImage"}}</label>
+        <div class="lk-file-input">
+          <input type="text" name="overrides.image" value="{{overrides.image}}" />
+          <button type="button" class="lk-btn" data-action="pickOverrideImage">
+            <i class="fa-solid fa-file-image"></i>
+          </button>
+        </div>
+      </div>
+      <div class="lk-form-row">
+        <label>{{localize "LOREKEEPER.Fields.OverrideStatus"}}</label>
+        <input type="text" name="overrides.status" value="{{overrides.status}}" placeholder="alive / missing / deceased..." />
+      </div>
+    </div>
+  </details>
+
+  <footer class="lk-editor-footer">
+    <button type="submit" class="lk-btn lk-btn-primary">
+      <i class="fa-solid fa-floppy-disk"></i>
+      <span>{{localize "LOREKEEPER.Actions.Save"}}</span>
+    </button>
+  </footer>
+</div>

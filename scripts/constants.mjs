@@ -1,6 +1,7 @@
 export const MODULE_ID = "lorekeeper";
 export const SOCKET_NAME = `module.${MODULE_ID}`;
 export const BLOCK_PAGE_TYPE = `${MODULE_ID}.block`;
+export const ROOT_FOLDER_NAME = "Lorekeeper";
 
 export const TABS = Object.freeze([
   "journal",
@@ -8,6 +9,57 @@ export const TABS = Object.freeze([
   "discoveries",
   "threats",
   "characters"
+]);
+
+export const TAB_ICONS = Object.freeze({
+  journal: "fa-solid fa-book-open",
+  quests: "fa-solid fa-scroll",
+  discoveries: "fa-solid fa-compass",
+  threats: "fa-solid fa-skull",
+  characters: "fa-solid fa-users"
+});
+
+export const IMAGE_MODES = Object.freeze(["portrait", "medallion", "banner"]);
+
+export const QUEST_PRIORITIES = Object.freeze(["main", "side"]);
+export const QUEST_STATUSES = Object.freeze(["active", "completed", "failed"]);
+export const OBJECTIVE_STATUSES = Object.freeze(["active", "completed", "failed"]);
+
+export const DISCOVERY_CATEGORIES = Object.freeze([
+  "places",
+  "factions",
+  "lore",
+  "relics",
+  "documents"
+]);
+
+export const THREAT_TYPES = Object.freeze([
+  "antagonist",
+  "creature",
+  "faction",
+  "phenomenon"
+]);
+
+export const THREAT_STATUSES = Object.freeze([
+  "active",
+  "defeated",
+  "fled",
+  "unknown"
+]);
+
+export const CHARACTER_STATUSES = Object.freeze([
+  "alive",
+  "missing",
+  "deceased",
+  "unknown"
+]);
+
+export const CHARACTER_DISPOSITIONS = Object.freeze([
+  "ally",
+  "neutral",
+  "wary",
+  "hostile",
+  "unknown"
 ]);
 
 export const DEFAULT_THEME_ID = "clay-ember";

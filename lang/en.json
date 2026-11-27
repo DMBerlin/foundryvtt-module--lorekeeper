@@ -26,14 +26,133 @@
     "Themes": {
       "clay-ember": "Clay & Ember"
     },
+    "Filters": {
+      "all": "All",
+      "allPrep": "All Prep Tags"
+    },
+    "ImageMode": {
+      "portrait": "Portrait (3:4)",
+      "medallion": "Medallion (Circular)",
+      "banner": "Banner (Wide)"
+    },
+    "QuestPriority": {
+      "main": "Main",
+      "side": "Side"
+    },
+    "QuestStatus": {
+      "active": "Active",
+      "completed": "Completed",
+      "failed": "Failed"
+    },
+    "DiscoveryCategory": {
+      "places": "Places",
+      "factions": "Factions",
+      "lore": "Lore & Culture",
+      "relics": "Relics & Items",
+      "documents": "Documents"
+    },
+    "ThreatType": {
+      "antagonist": "Antagonist",
+      "creature": "Creature",
+      "faction": "Hostile Group",
+      "phenomenon": "Phenomenon"
+    },
+    "ThreatStatus": {
+      "active": "Active",
+      "defeated": "Defeated",
+      "fled": "Fled",
+      "unknown": "Unknown"
+    },
+    "CharacterStatus": {
+      "alive": "Alive",
+      "missing": "Missing",
+      "deceased": "Deceased",
+      "unknown": "Unknown"
+    },
+    "Disposition": {
+      "ally": "Ally",
+      "neutral": "Neutral",
+      "wary": "Wary",
+      "hostile": "Hostile",
+      "unknown": "Unknown"
+    },
+    "Fields": {
+      "Name": "Name",
+      "Subtitle": "Subtitle / Epithet",
+      "Image": "Image",
+      "ImageMode": "Image Framing",
+      "Status": "Status",
+      "Priority": "Priority",
+      "Category": "Category",
+      "ThreatType": "Threat Type",
+      "Disposition": "Disposition",
+      "Affiliation": "Affiliation",
+      "Location": "Location",
+      "Act": "Act",
+      "Chapter": "Chapter",
+      "SessionNumber": "Session #",
+      "InGameDate": "In-Game Date / Milestone",
+      "Giver": "Quest Giver / Origin",
+      "Objectives": "Objectives",
+      "ObjectiveText": "Objective description...",
+      "Traits": "Observed Traits & Weaknesses",
+      "TraitLabel": "Label (e.g. Weakness)",
+      "TraitText": "Detail observed by the party...",
+      "IsHandout": "Mark as Handout / Prop",
+      "Tags": "Tags (comma-separated)",
+      "BlockTitle": "Block Title",
+      "Content": "Narrative Content",
+      "OverrideName": "Override Name",
+      "OverrideSubtitle": "Override Subtitle",
+      "OverrideImage": "Override Image",
+      "OverrideStatus": "Override Status"
+    },
+    "Editor": {
+      "EntryTitle": "Lorekeeper Entry",
+      "CreateEntry": "New Codex Entry",
+      "EditEntry": "Edit Codex Entry",
+      "BlockTitle": "Progressive Block",
+      "CreateBlock": "New Progressive Block",
+      "EditBlock": "Edit Progressive Block",
+      "PrepTags": "GM Prep Tags (comma-separated)",
+      "OverridesSummary": "Evolving Identity Overrides (optional — applied when revealed)"
+    },
     "Actions": {
       "NewEntry": "New Entry",
       "NewBlock": "Add Block",
+      "Edit": "Edit",
+      "Save": "Save",
+      "DeleteEntry": "Delete Entry",
+      "DeleteBlock": "Delete Block",
       "Reveal": "Reveal",
       "Hide": "Hide",
-      "SilentMode": "Silent Mode",
+      "MoveUp": "Move Up",
+      "MoveDown": "Move Down",
+      "SilentMode": "Silent Mode (no player toast on reveal)",
+      "ToggleView": "Toggle List / Grid View",
+      "AddObjective": "Add Objective",
+      "AddTrait": "Add Trait",
+      "CycleObjective": "Cycle objective status",
       "Close": "Close",
       "SearchPlaceholder": "Search codex..."
+    },
+    "Labels": {
+      "Unread": "Unread update",
+      "New": "New",
+      "Hidden": "Hidden",
+      "Locked": "Locked",
+      "FutureOverrides": "Future overrides",
+      "FutureOverridesHint": "Locked blocks contain future identity overrides (header currently reflects the latest revealed block).",
+      "HasOverrides": "Updates identity"
+    },
+    "Empty": {
+      "NoEntries": "No entries available in this section yet.",
+      "NoBlocks": "No narrative blocks recorded yet.",
+      "SelectEntry": "Select an entry from the left panel to read."
+    },
+    "Confirm": {
+      "DeleteEntry": "Delete <strong>{name}</strong> and all of its progressive blocks permanently?",
+      "DeleteBlock": "Delete this progressive block permanently?"
     },
     "Toast": {
       "Updated": "Lorekeeper Updated — {tab}: {name}"
