@@ -2,6 +2,7 @@ import {
   BLOCK_PAGE_TYPE,
   DEFAULT_THEME_ID,
   DISPLAY_MODES,
+  LANGUAGE_MODES,
   MODULE_ID,
   SETTINGS
 } from "./constants.mjs";
@@ -11,6 +12,7 @@ import {
   getUnreadCounts,
   isCodexJournal
 } from "./data/repository.mjs";
+import { localize, syncWorldLanguage } from "./i18n.mjs";
 import { themeRegistry } from "./themes/registry.mjs";
 import { registerSocket } from "./socket.mjs";
 import { LorekeeperApp } from "./apps/codex-app.mjs";
@@ -40,10 +42,31 @@ Hooks.once("init", () => {
   // Register custom JournalEntryPage subtype DataModel
   CONFIG.JournalEntryPage.dataModels[BLOCK_PAGE_TYPE] = LorekeeperBlockModel;
 
+  // Register Handlebars helper that honors the GM's world language setting
+  Handlebars.registerHelper("lkLocalize", key => localize(key));
+
   // Allow third-party modules to register additional Lorekeeper themes
   Hooks.callAll("lorekeeper.registerThemes", themeRegistry);
 
   // Module settings
+  game.settings.register(MODULE_ID, SETTINGS.LANGUAGE, {
+    name: "LOREKEEPER.Settings.LanguageName",
+    hint: "LOREKEEPER.Settings.LanguageHint",
+    scope: "world",
+    config: true,
+    type: String,
+    choices: {
+      [LANGUAGE_MODES.AUTO]: "LOREKEEPER.Settings.LanguageAuto",
+      [LANGUAGE_MODES.PT_BR]: "LOREKEEPER.Settings.LanguagePtBr",
+      [LANGUAGE_MODES.EN]: "LOREKEEPER.Settings.LanguageEn"
+    },
+    default: LANGUAGE_MODES.AUTO,
+    onChange: async () => {
+      await syncWorldLanguage();
+      if (appInstance?.rendered) appInstance.render({ force: true });
+    }
+  });
+
   game.settings.register(MODULE_ID, SETTINGS.THEME, {
     name: "LOREKEEPER.Settings.ThemeName",
     hint: "LOREKEEPER.Settings.ThemeHint",
@@ -169,7 +192,8 @@ Hooks.on("updateUser", user => {
   if (user.id === game.user?.id) updateControlBadge();
 });
 
-Hooks.once("ready", () => {
+Hooks.once("ready", async () => {
+  await syncWorldLanguage();
   registerSocket((tab, entryId) => getApp().openEntry(tab, entryId));
   updateControlBadge();
   console.log(`${MODULE_ID} | Lorekeeper v0.1 ready.`);

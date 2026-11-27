@@ -14,6 +14,7 @@ import {
   sortEntries
 } from "./helpers.mjs";
 import { emitRevealNotification } from "../socket.mjs";
+import { localize } from "../i18n.mjs";
 
 const OWNERSHIP = () => globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS ?? { NONE: 0, OBSERVER: 2 };
 
@@ -48,7 +49,7 @@ export async function ensureFolders() {
     );
     if (!sub) {
       sub = await Folder.create({
-        name: game.i18n.localize(`LOREKEEPER.Tabs.${tab}`),
+        name: localize(`LOREKEEPER.Tabs.${tab}`),
         type: "JournalEntry",
         folder: root.id,
         color: "#3a1b14",
@@ -278,7 +279,7 @@ export async function createEntry(tab, data) {
     : (maxSort + 100);
 
   return JournalEntry.create({
-    name: String(data.name ?? "").trim() || game.i18n.localize("LOREKEEPER.Actions.NewEntry"),
+    name: String(data.name ?? "").trim() || localize("LOREKEEPER.Actions.NewEntry"),
     folder: tabs[tab]?.id ?? null,
     sort: nextSort,
     ownership: { default: OWNERSHIP().NONE },
@@ -386,7 +387,7 @@ export async function createBlock(entryId, data) {
   const maxSort = pages.reduce((m, p) => Math.max(m, Number(p.sort ?? 0)), 0);
 
   const created = await doc.createEmbeddedDocuments("JournalEntryPage", [{
-    name: String(data.name ?? "").trim() || game.i18n.localize("LOREKEEPER.Actions.NewBlock"),
+    name: String(data.name ?? "").trim() || localize("LOREKEEPER.Actions.NewBlock"),
     type: BLOCK_PAGE_TYPE,
     sort: maxSort + 100,
     ownership: { default: OWNERSHIP().NONE },

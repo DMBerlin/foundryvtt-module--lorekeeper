@@ -13,6 +13,7 @@ import {
 } from "../constants.mjs";
 import { createEntry, getEntryById, updateEntry } from "../data/repository.mjs";
 import { defaultTabData, parseTagList } from "../data/helpers.mjs";
+import { localize } from "../i18n.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -60,7 +61,7 @@ export class LorekeeperEntryEditor extends HandlebarsApplicationMixin(Applicatio
   }
 
   get title() {
-    return game.i18n.localize(
+    return localize(
       this.entryId ? "LOREKEEPER.Editor.EditEntry" : "LOREKEEPER.Editor.CreateEntry"
     );
   }
@@ -87,7 +88,7 @@ export class LorekeeperEntryEditor extends HandlebarsApplicationMixin(Applicatio
     return {
       isEdit: Boolean(existing),
       tab: this.tab,
-      tabLabel: game.i18n.localize(`LOREKEEPER.Tabs.${this.tab}`),
+      tabLabel: localize(`LOREKEEPER.Tabs.${this.tab}`),
       name: existing?.name ?? "",
       subtitle: flags.subtitle ?? "",
       firstImpression: flags.firstImpression ?? "",
@@ -105,14 +106,14 @@ export class LorekeeperEntryEditor extends HandlebarsApplicationMixin(Applicatio
       isDiscovery: this.tab === "discoveries",
       isThreat: this.tab === "threats",
       isCharacter: this.tab === "characters",
-      imageModes: IMAGE_MODES.map(id => ({ id, label: game.i18n.localize(`LOREKEEPER.ImageMode.${id}`) })),
-      questPriorities: QUEST_PRIORITIES.map(id => ({ id, label: game.i18n.localize(`LOREKEEPER.QuestPriority.${id}`) })),
-      questStatuses: QUEST_STATUSES.map(id => ({ id, label: game.i18n.localize(`LOREKEEPER.QuestStatus.${id}`) })),
-      discoveryCategories: DISCOVERY_CATEGORIES.map(id => ({ id, label: game.i18n.localize(`LOREKEEPER.DiscoveryCategory.${id}`) })),
-      threatTypes: THREAT_TYPES.map(id => ({ id, label: game.i18n.localize(`LOREKEEPER.ThreatType.${id}`) })),
-      threatStatuses: THREAT_STATUSES.map(id => ({ id, label: game.i18n.localize(`LOREKEEPER.ThreatStatus.${id}`) })),
-      characterStatuses: CHARACTER_STATUSES.map(id => ({ id, label: game.i18n.localize(`LOREKEEPER.CharacterStatus.${id}`) })),
-      characterDispositions: CHARACTER_DISPOSITIONS.map(id => ({ id, label: game.i18n.localize(`LOREKEEPER.Disposition.${id}`) }))
+      imageModes: IMAGE_MODES.map(id => ({ id, label: localize(`LOREKEEPER.ImageMode.${id}`) })),
+      questPriorities: QUEST_PRIORITIES.map(id => ({ id, label: localize(`LOREKEEPER.QuestPriority.${id}`) })),
+      questStatuses: QUEST_STATUSES.map(id => ({ id, label: localize(`LOREKEEPER.QuestStatus.${id}`) })),
+      discoveryCategories: DISCOVERY_CATEGORIES.map(id => ({ id, label: localize(`LOREKEEPER.DiscoveryCategory.${id}`) })),
+      threatTypes: THREAT_TYPES.map(id => ({ id, label: localize(`LOREKEEPER.ThreatType.${id}`) })),
+      threatStatuses: THREAT_STATUSES.map(id => ({ id, label: localize(`LOREKEEPER.ThreatStatus.${id}`) })),
+      characterStatuses: CHARACTER_STATUSES.map(id => ({ id, label: localize(`LOREKEEPER.CharacterStatus.${id}`) })),
+      characterDispositions: CHARACTER_DISPOSITIONS.map(id => ({ id, label: localize(`LOREKEEPER.Disposition.${id}`) }))
     };
   }
 

@@ -24,6 +24,7 @@ import {
 } from "../data/repository.mjs";
 import { LorekeeperEntryEditor } from "./entry-editor.mjs";
 import { LorekeeperBlockEditor } from "./block-editor.mjs";
+import { format, hasKey, localize } from "../i18n.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const ART_PILLAR_TABS = new Set(["discoveries", "threats", "characters"]);
@@ -165,7 +166,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
         tabs: TABS.map(id => ({
           id,
           icon: TAB_ICONS[id],
-          label: game.i18n.localize(`LOREKEEPER.Tabs.${id}`),
+          label: localize(`LOREKEEPER.Tabs.${id}`),
           active: id === this.activeTab,
           unreadCount: unread.byTab[id] ?? 0
         }))
@@ -200,7 +201,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const groups = groupEntriesForIndex(
         decorated,
         this.activeTab,
-        key => game.i18n.localize(key)
+        key => localize(key)
       );
 
       return {
@@ -218,7 +219,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
         isGM,
         activeTab: this.activeTab,
         hasArtPillar,
-        tabTitle: game.i18n.localize(`LOREKEEPER.Tabs.${this.activeTab}`),
+        tabTitle: localize(`LOREKEEPER.Tabs.${this.activeTab}`),
         tabIcon: TAB_ICONS[this.activeTab]
       };
 
@@ -271,16 +272,16 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if (td.affiliation) parts.push(td.affiliation);
       if (td.location) parts.push(td.location);
       if (td.disposition && td.disposition !== "neutral") {
-        parts.push(game.i18n.localize(`LOREKEEPER.Disposition.${td.disposition}`));
+        parts.push(localize(`LOREKEEPER.Disposition.${td.disposition}`));
       }
       if (entry.effectiveStatus) parts.push(this.#localizeStatus("characters", entry.effectiveStatus));
     } else if (entry.flags.tab === "threats") {
-      if (td.threatType) parts.push(game.i18n.localize(`LOREKEEPER.ThreatType.${td.threatType}`));
+      if (td.threatType) parts.push(localize(`LOREKEEPER.ThreatType.${td.threatType}`));
       if (entry.effectiveStatus) parts.push(this.#localizeStatus("threats", entry.effectiveStatus));
     } else if (entry.flags.tab === "discoveries") {
-      if (td.subCategory) parts.push(game.i18n.localize(`LOREKEEPER.DiscoveryCategory.${td.subCategory}`));
+      if (td.subCategory) parts.push(localize(`LOREKEEPER.DiscoveryCategory.${td.subCategory}`));
     } else if (entry.flags.tab === "quests") {
-      if (td.priority) parts.push(game.i18n.localize(`LOREKEEPER.QuestPriority.${td.priority}`));
+      if (td.priority) parts.push(localize(`LOREKEEPER.QuestPriority.${td.priority}`));
       if (entry.effectiveStatus) parts.push(this.#localizeStatus("quests", entry.effectiveStatus));
       if (td.giverName) parts.push(td.giverName);
     } else if (entry.flags.tab === "journal") {
@@ -300,7 +301,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       characters: `LOREKEEPER.CharacterStatus.${status}`
     };
     const key = keyMap[tab];
-    return key && game.i18n.has(key) ? game.i18n.localize(key) : status;
+    return key && hasKey(key) ? localize(key) : status;
   }
 
   /* ---- Actions ---- */
@@ -372,8 +373,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!entry) return;
 
     const confirmed = await foundry.applications.api.DialogV2.confirm({
-      window: { title: game.i18n.localize("LOREKEEPER.Actions.DeleteEntry") },
-      content: `<p>${game.i18n.format("LOREKEEPER.Confirm.DeleteEntry", {
+      window: { title: localize("LOREKEEPER.Actions.DeleteEntry") },
+      content: `<p>${format("LOREKEEPER.Confirm.DeleteEntry", {
         name: foundry.utils.escapeHTML(entry.effectiveName)
       })}</p>`
     });
@@ -428,8 +429,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!blockId) return;
 
     const confirmed = await foundry.applications.api.DialogV2.confirm({
-      window: { title: game.i18n.localize("LOREKEEPER.Actions.DeleteBlock") },
-      content: `<p>${game.i18n.localize("LOREKEEPER.Confirm.DeleteBlock")}</p>`
+      window: { title: localize("LOREKEEPER.Actions.DeleteBlock") },
+      content: `<p>${localize("LOREKEEPER.Confirm.DeleteBlock")}</p>`
     });
     if (!confirmed) return;
 

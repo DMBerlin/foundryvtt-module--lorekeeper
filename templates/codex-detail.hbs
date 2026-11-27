@@ -14,11 +14,11 @@
           <div class="lk-entry-title-line">
             <h2 class="lk-entry-heading">{{entry.effectiveName}}</h2>
             {{#unless entry.revealed}}
-              <span class="lk-muted-flag"><i class="fa-solid fa-lock"></i> {{localize "LOREKEEPER.Labels.Hidden"}}</span>
+              <span class="lk-muted-flag"><i class="fa-solid fa-lock"></i> {{lkLocalize "LOREKEEPER.Labels.Hidden"}}</span>
             {{/unless}}
             {{#if entry.hasFutureOverrides}}
-              <span class="lk-muted-flag is-gold" title="{{localize 'LOREKEEPER.Labels.FutureOverridesHint'}}">
-                <i class="fa-solid fa-mask"></i> {{localize "LOREKEEPER.Labels.FutureOverrides"}}
+              <span class="lk-muted-flag is-gold" title="{{lkLocalize 'LOREKEEPER.Labels.FutureOverridesHint'}}">
+                <i class="fa-solid fa-mask"></i> {{lkLocalize "LOREKEEPER.Labels.FutureOverrides"}}
               </span>
             {{/if}}
           </div>
@@ -31,15 +31,15 @@
             <div class="lk-entry-toolbar">
               <button type="button" class="lk-quiet-action" data-action="toggleRevealEntry" data-entry-id="{{entry.id}}">
                 <i class="fa-solid {{#if entry.revealed}}fa-eye-slash{{else}}fa-eye{{/if}}"></i>
-                <span>{{#if entry.revealed}}{{localize "LOREKEEPER.Actions.Hide"}}{{else}}{{localize "LOREKEEPER.Actions.Reveal"}}{{/if}}</span>
+                <span>{{#if entry.revealed}}{{lkLocalize "LOREKEEPER.Actions.Hide"}}{{else}}{{lkLocalize "LOREKEEPER.Actions.Reveal"}}{{/if}}</span>
               </button>
               <button type="button" class="lk-quiet-action" data-action="editEntry" data-entry-id="{{entry.id}}">
                 <i class="fa-solid fa-pen"></i>
-                <span>{{localize "LOREKEEPER.Actions.Edit"}}</span>
+                <span>{{lkLocalize "LOREKEEPER.Actions.Edit"}}</span>
               </button>
               <button type="button" class="lk-quiet-action is-accent" data-action="newBlock">
                 <i class="fa-solid fa-plus"></i>
-                <span>{{localize "LOREKEEPER.Actions.NewBlock"}}</span>
+                <span>{{lkLocalize "LOREKEEPER.Actions.NewBlock"}}</span>
               </button>
               <button type="button" class="lk-quiet-action is-danger" data-action="deleteEntry" data-entry-id="{{entry.id}}">
                 <i class="fa-solid fa-trash"></i>
@@ -57,12 +57,12 @@
         {{#if entry.isQuest}}
           {{#if entry.flags.tabData.objectives.length}}
             <section class="lk-veil-section">
-              <div class="lk-divider"><span>{{localize "LOREKEEPER.Fields.Objectives"}}</span></div>
+              <div class="lk-divider"><span>{{lkLocalize "LOREKEEPER.Fields.Objectives"}}</span></div>
               <ul class="lk-objectives">
                 {{#each entry.flags.tabData.objectives}}
                   <li class="lk-objective is-{{status}} {{#unless revealed}}is-hidden{{/unless}}">
                     {{#if ../../isGM}}
-                      <button type="button" class="lk-obj-check" data-action="cycleObjective" data-item-id="{{id}}" title="{{localize 'LOREKEEPER.Actions.CycleObjective'}}">
+                      <button type="button" class="lk-obj-check" data-action="cycleObjective" data-item-id="{{id}}" title="{{lkLocalize 'LOREKEEPER.Actions.CycleObjective'}}">
                         <i class="fa-solid {{#if (eq status 'completed')}}fa-square-check{{else if (eq status 'failed')}}fa-square-xmark{{else}}fa-square{{/if}}"></i>
                       </button>
                     {{else}}
@@ -86,7 +86,7 @@
         {{#if entry.isThreat}}
           {{#if entry.flags.tabData.traits.length}}
             <section class="lk-veil-section">
-              <div class="lk-divider"><span>{{localize "LOREKEEPER.Fields.Traits"}}</span></div>
+              <div class="lk-divider"><span>{{lkLocalize "LOREKEEPER.Fields.Traits"}}</span></div>
               <ul class="lk-traits">
                 {{#each entry.flags.tabData.traits}}
                   <li class="lk-trait {{#unless revealed}}is-hidden{{/unless}}">
@@ -116,12 +116,12 @@
                 <header class="lk-block-header">
                   <div class="lk-block-heading">
                     <h3>{{name}}</h3>
-                    {{#if isNew}}<span class="lk-new-label">{{localize "LOREKEEPER.Labels.New"}}</span>{{/if}}
+                    {{#if isNew}}<span class="lk-new-label">{{lkLocalize "LOREKEEPER.Labels.New"}}</span>{{/if}}
                     {{#unless revealed}}
-                      <span class="lk-muted-flag"><i class="fa-solid fa-lock"></i> {{localize "LOREKEEPER.Labels.Locked"}}</span>
+                      <span class="lk-muted-flag"><i class="fa-solid fa-lock"></i> {{lkLocalize "LOREKEEPER.Labels.Locked"}}</span>
                     {{/unless}}
                     {{#if (and ../isGM hasOverrides)}}
-                      <span class="lk-muted-flag is-gold"><i class="fa-solid fa-mask"></i> {{localize "LOREKEEPER.Labels.HasOverrides"}}</span>
+                      <span class="lk-muted-flag is-gold"><i class="fa-solid fa-mask"></i> {{lkLocalize "LOREKEEPER.Labels.HasOverrides"}}</span>
                     {{/if}}
                   </div>
 
@@ -132,7 +132,7 @@
                         class="lk-ghost-btn"
                         data-action="toggleRevealBlock"
                         data-block-id="{{id}}"
-                        title="{{#if revealed}}{{localize 'LOREKEEPER.Actions.Hide'}}{{else}}{{localize 'LOREKEEPER.Actions.Reveal'}}{{/if}}"
+                        title="{{#if revealed}}{{lkLocalize 'LOREKEEPER.Actions.Hide'}}{{else}}{{lkLocalize 'LOREKEEPER.Actions.Reveal'}}{{/if}}"
                       >
                         <i class="fa-solid {{#if revealed}}fa-eye{{else}}fa-eye-slash{{/if}}"></i>
                       </button>
@@ -163,11 +163,11 @@
             {{/each}}
           {{else}}
             <div class="lk-empty-blocks">
-              <p>{{localize "LOREKEEPER.Empty.NoBlocks"}}</p>
+              <p>{{lkLocalize "LOREKEEPER.Empty.NoBlocks"}}</p>
               {{#if isGM}}
                 <button type="button" class="lk-quiet-action is-accent" data-action="newBlock">
                   <i class="fa-solid fa-plus"></i>
-                  <span>{{localize "LOREKEEPER.Actions.NewBlock"}}</span>
+                  <span>{{lkLocalize "LOREKEEPER.Actions.NewBlock"}}</span>
                 </button>
               {{/if}}
             </div>
@@ -181,7 +181,7 @@
         {{/if}}
       {{else}}
         <div class="lk-empty-detail">
-          <p>{{localize "LOREKEEPER.Empty.SelectEntry"}}</p>
+          <p>{{lkLocalize "LOREKEEPER.Empty.SelectEntry"}}</p>
         </div>
       {{/if}}
     </div>

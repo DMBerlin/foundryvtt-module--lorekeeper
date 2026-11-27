@@ -70,8 +70,15 @@ export const DISPLAY_MODES = Object.freeze({
 });
 
 export const SETTINGS = Object.freeze({
+  LANGUAGE: "language",
   THEME: "theme",
   DISPLAY_MODE: "displayMode",
   HIDE_FOLDER_GM: "hideFolderGm",
   DISCOVERY_SOUND: "discoverySound"
+});
+
+export const LANGUAGE_MODES = Object.freeze({
+  AUTO: "auto",
+  PT_BR: "pt-BR",
+  EN: "en"
 });

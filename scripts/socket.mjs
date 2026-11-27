@@ -1,4 +1,5 @@
 import { MODULE_ID, SETTINGS, SOCKET_NAME } from "./constants.mjs";
+import { format, localize } from "./i18n.mjs";
 
 let onOpenEntryHandler = null;
 
@@ -45,8 +46,8 @@ export function showDiscoveryToast({ entryId, tab, name }) {
     document.body.append(container);
   }
 
-  const tabLabel = game.i18n.localize(`LOREKEEPER.Tabs.${tab}`);
-  const text = game.i18n.format("LOREKEEPER.Toast.Updated", { tab: tabLabel, name });
+  const tabLabel = localize(`LOREKEEPER.Tabs.${tab}`);
+  const text = format("LOREKEEPER.Toast.Updated", { tab: tabLabel, name });
 
   const toast = document.createElement("button");
   toast.type = "button";

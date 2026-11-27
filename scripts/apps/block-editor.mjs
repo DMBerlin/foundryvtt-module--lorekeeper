@@ -1,5 +1,6 @@
 import { DEFAULT_THEME_ID, MODULE_ID, SETTINGS } from "../constants.mjs";
 import { createBlock, getEntryById, updateBlock } from "../data/repository.mjs";
+import { localize } from "../i18n.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -34,7 +35,7 @@ export class LorekeeperBlockEditor extends HandlebarsApplicationMixin(Applicatio
   }
 
   get title() {
-    return game.i18n.localize(
+    return localize(
       this.blockId ? "LOREKEEPER.Editor.EditBlock" : "LOREKEEPER.Editor.CreateBlock"
     );
   }

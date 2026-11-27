@@ -3,12 +3,12 @@
     {{#if isGM}}
       <button type="button" class="lk-corner-btn is-gold" data-action="newEntry">
         <i class="fa-solid fa-plus"></i>
-        <span>{{localize "LOREKEEPER.Actions.NewEntry"}}</span>
+        <span>{{lkLocalize "LOREKEEPER.Actions.NewEntry"}}</span>
       </button>
 
       {{#if prepTags.length}}
-        <select name="lk-prep-tag" class="lk-corner-select" title="{{localize 'LOREKEEPER.Editor.PrepTags'}}">
-          <option value="">{{localize "LOREKEEPER.Filters.allPrep"}}</option>
+        <select name="lk-prep-tag" class="lk-corner-select" title="{{lkLocalize 'LOREKEEPER.Editor.PrepTags'}}">
+          <option value="">{{lkLocalize "LOREKEEPER.Filters.allPrep"}}</option>
           {{#each prepTags}}
             <option value="{{this}}" {{#if (eq this ../activePrepTag)}}selected{{/if}}>#{{this}}</option>
           {{/each}}
@@ -19,7 +19,7 @@
         type="button"
         class="lk-corner-btn {{#if silentMode}}is-gold{{/if}}"
         data-action="toggleSilentMode"
-        title="{{localize 'LOREKEEPER.Actions.SilentMode'}}"
+        title="{{lkLocalize 'LOREKEEPER.Actions.SilentMode'}}"
       >
         <i class="fa-solid {{#if silentMode}}fa-bell-slash{{else}}fa-bell{{/if}}"></i>
       </button>
@@ -52,7 +52,7 @@
         name="lk-search"
         class="lk-corner-search"
         value="{{searchQuery}}"
-        placeholder="{{localize 'LOREKEEPER.Actions.SearchPlaceholder'}}"
+        placeholder="{{lkLocalize 'LOREKEEPER.Actions.SearchPlaceholder'}}"
         autocomplete="off"
       />
     {{/if}}
@@ -60,7 +60,7 @@
       type="button"
       class="lk-corner-btn {{#if searchOpen}}is-gold{{/if}}"
       data-action="toggleSearch"
-      title="{{localize 'LOREKEEPER.Actions.SearchPlaceholder'}}"
+      title="{{lkLocalize 'LOREKEEPER.Actions.SearchPlaceholder'}}"
     >
       <i class="fa-solid fa-magnifying-glass"></i>
     </button>
@@ -69,10 +69,10 @@
       type="button"
       class="lk-exit-btn"
       data-action="closeCodex"
-      title="{{localize 'LOREKEEPER.Actions.Close'}}"
+      title="{{lkLocalize 'LOREKEEPER.Actions.Close'}}"
     >
       <i class="fa-regular fa-circle-xmark"></i>
-      <span>{{localize "LOREKEEPER.Actions.Close"}}</span>
+      <span>{{lkLocalize "LOREKEEPER.Actions.Close"}}</span>
     </button>
   </div>
 </header>

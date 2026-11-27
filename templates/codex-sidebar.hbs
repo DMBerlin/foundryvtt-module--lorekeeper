@@ -29,7 +29,7 @@
                         class="lk-ghost-btn"
                         data-action="toggleRevealEntry"
                         data-entry-id="{{id}}"
-                        title="{{#if revealed}}{{localize 'LOREKEEPER.Actions.Hide'}}{{else}}{{localize 'LOREKEEPER.Actions.Reveal'}}{{/if}}"
+                        title="{{#if revealed}}{{lkLocalize 'LOREKEEPER.Actions.Hide'}}{{else}}{{lkLocalize 'LOREKEEPER.Actions.Reveal'}}{{/if}}"
                       >
                         <i class="fa-solid {{#if revealed}}fa-eye{{else}}fa-eye-slash{{/if}}"></i>
                       </button>
@@ -55,7 +55,7 @@
         </section>
       {{/each}}
     {{else}}
-      <div class="lk-index-empty">{{localize "LOREKEEPER.Empty.NoEntries"}}</div>
+      <div class="lk-index-empty">{{lkLocalize "LOREKEEPER.Empty.NoEntries"}}</div>
     {{/if}}
   </div>
 </aside>

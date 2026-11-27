@@ -12,6 +12,11 @@
       "characters": "Personagens"
     },
     "Settings": {
+      "LanguageName": "Idioma do Codex (Mundo)",
+      "LanguageHint": "Idioma definido pelo Mestre para toda a mesa. Escolha Automático para seguir o idioma ativo do Foundry VTT.",
+      "LanguageAuto": "Seguir Idioma do Foundry VTT",
+      "LanguagePtBr": "Português (Brasil)",
+      "LanguageEn": "English",
       "ThemeName": "Tema do Codex",
       "ThemeHint": "Tema visual aplicado ao Lorekeeper para todos os jogadores deste mundo.",
       "DisplayModeName": "Modo de Exibição",
