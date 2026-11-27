@@ -11,7 +11,6 @@ import {
   cycleQuestObjective,
   deleteBlock,
   deleteEntry,
-  getAllPrepTags,
   getEntries,
   getEntryById,
   getUnreadCounts,
@@ -83,7 +82,6 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   selectedEntryId = null;
   searchQuery = "";
   searchOpen = false;
-  activePrepTag = "";
   silentMode = false;
 
   #escHandler = null;
@@ -123,15 +121,6 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       });
     }
 
-    const prepSelect = this.element.querySelector("select[name='lk-prep-tag']");
-    if (prepSelect && !prepSelect.dataset.bound) {
-      prepSelect.dataset.bound = "1";
-      prepSelect.addEventListener("change", ev => {
-        this.activePrepTag = ev.target.value;
-        this.render({ parts: ["sidebar", "detail"] });
-      });
-    }
-
     if (!this.#escHandler) {
       this.#escHandler = ev => {
         if (ev.key === "Escape" && this.rendered) {
@@ -160,8 +149,6 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
         isGM,
         searchOpen: this.searchOpen || Boolean(this.searchQuery),
         searchQuery: this.searchQuery,
-        activePrepTag: this.activePrepTag,
-        prepTags: isGM ? getAllPrepTags() : [],
         silentMode: this.silentMode,
         tabs: TABS.map(id => ({
           id,
@@ -176,8 +163,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (partId === "sidebar") {
       const entries = getEntries({
         tab: this.activeTab,
-        search: this.searchQuery,
-        prepTag: this.activePrepTag
+        search: this.searchQuery
       });
 
       if (this.selectedEntryId && !entries.some(e => e.id === this.selectedEntryId)) {
@@ -346,24 +332,24 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #onNewEntry() {
     if (!game.user?.isGM) return;
-    new LorekeeperEntryEditor({
+    LorekeeperEntryEditor.openSingleton({
       tab: this.activeTab,
       onSaved: entry => {
         this.selectedEntryId = entry.id;
         this.render({ parts: ["header", "sidebar", "detail"] });
       }
-    }).render({ force: true });
+    });
   }
 
   static #onEditEntry(_ev, target) {
     if (!game.user?.isGM) return;
     const entryId = target.dataset.entryId || this.selectedEntryId;
     if (!entryId) return;
-    new LorekeeperEntryEditor({
+    LorekeeperEntryEditor.openSingleton({
       entryId,
       tab: this.activeTab,
       onSaved: () => this.render({ parts: ["header", "sidebar", "detail"] })
-    }).render({ force: true });
+    });
   }
 
   static async #onDeleteEntry(_ev, target) {
@@ -406,21 +392,21 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #onNewBlock() {
     if (!game.user?.isGM || !this.selectedEntryId) return;
-    new LorekeeperBlockEditor({
+    LorekeeperBlockEditor.openSingleton({
       entryId: this.selectedEntryId,
       onSaved: () => this.render({ parts: ["sidebar", "detail"] })
-    }).render({ force: true });
+    });
   }
 
   static #onEditBlock(_ev, target) {
     if (!game.user?.isGM || !this.selectedEntryId) return;
     const blockId = target.dataset.blockId;
     if (!blockId) return;
-    new LorekeeperBlockEditor({
+    LorekeeperBlockEditor.openSingleton({
       entryId: this.selectedEntryId,
       blockId,
       onSaved: () => this.render({ parts: ["sidebar", "detail"] })
-    }).render({ force: true });
+    });
   }
 
   static async #onDeleteBlock(_ev, target) {

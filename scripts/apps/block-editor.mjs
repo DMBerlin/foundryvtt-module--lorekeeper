@@ -27,8 +27,22 @@ export class LorekeeperBlockEditor extends HandlebarsApplicationMixin(Applicatio
     form: { template: `modules/${MODULE_ID}/templates/block-editor.hbs` }
   };
 
-  constructor({ entryId, blockId = null, onSaved = null } = {}) {
-    super();
+  static openSingleton(opts = {}) {
+    const id = opts.blockId
+      ? `lorekeeper-block-editor-${opts.entryId}-${opts.blockId}`
+      : `lorekeeper-block-editor-new-${opts.entryId}`;
+    const existing = foundry.applications.instances.get(id);
+    if (existing) {
+      existing.bringToFront();
+      return existing;
+    }
+    const app = new this({ ...opts, id });
+    app.render({ force: true });
+    return app;
+  }
+
+  constructor({ entryId, blockId = null, onSaved = null, id } = {}) {
+    super(id ? { id } : {});
     this.entryId = entryId;
     this.blockId = blockId;
     this.onSaved = onSaved;

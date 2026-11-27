@@ -6,15 +6,6 @@
         <span>{{lkLocalize "LOREKEEPER.Actions.NewEntry"}}</span>
       </button>
 
-      {{#if prepTags.length}}
-        <select name="lk-prep-tag" class="lk-corner-select" title="{{lkLocalize 'LOREKEEPER.Editor.PrepTags'}}">
-          <option value="">{{lkLocalize "LOREKEEPER.Filters.allPrep"}}</option>
-          {{#each prepTags}}
-            <option value="{{this}}" {{#if (eq this ../activePrepTag)}}selected{{/if}}>#{{this}}</option>
-          {{/each}}
-        </select>
-      {{/if}}
-
       <button
         type="button"
         class="lk-corner-btn {{#if silentMode}}is-gold{{/if}}"

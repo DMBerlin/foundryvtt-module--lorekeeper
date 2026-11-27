@@ -11,7 +11,7 @@ import {
   THREAT_STATUSES,
   THREAT_TYPES
 } from "../constants.mjs";
-import { createEntry, getEntryById, updateEntry } from "../data/repository.mjs";
+import { createEntry, getEntryById, updateBlock, updateEntry } from "../data/repository.mjs";
 import { defaultTabData, parseTagList } from "../data/helpers.mjs";
 import { localize } from "../i18n.mjs";
 
@@ -42,13 +42,28 @@ export class LorekeeperEntryEditor extends HandlebarsApplicationMixin(Applicatio
     form: { template: `modules/${MODULE_ID}/templates/entry-editor.hbs` }
   };
 
-  constructor({ entryId = null, tab = "journal", onSaved = null } = {}) {
-    super();
+  static openSingleton(opts = {}) {
+    const id = opts.entryId
+      ? `lorekeeper-entry-editor-${opts.entryId}`
+      : `lorekeeper-entry-editor-new-${opts.tab ?? "journal"}`;
+    const existing = foundry.applications.instances.get(id);
+    if (existing) {
+      existing.bringToFront();
+      return existing;
+    }
+    const app = new this({ ...opts, id });
+    app.render({ force: true });
+    return app;
+  }
+
+  constructor({ entryId = null, tab = "journal", onSaved = null, id } = {}) {
+    super(id ? { id } : {});
     this.entryId = entryId;
     this.tab = tab;
     this.onSaved = onSaved;
     const existing = entryId ? getEntryById(entryId) : null;
     if (existing) this.tab = existing.flags.tab;
+    this.initialEffectiveImage = existing?.effectiveImage ?? "";
     this.draftSubItems = existing
       ? foundry.utils.deepClone(
           this.tab === "quests"
@@ -93,7 +108,7 @@ export class LorekeeperEntryEditor extends HandlebarsApplicationMixin(Applicatio
       subtitle: flags.subtitle ?? "",
       firstImpression: flags.firstImpression ?? "",
       encounterNote: flags.encounterNote ?? "",
-      image: flags.image ?? "",
+      image: existing?.effectiveImage || flags.image || "",
       imageCredit: flags.imageCredit ?? "",
       imageMode: flags.imageMode,
       status: flags.status ?? "",
@@ -206,12 +221,13 @@ export class LorekeeperEntryEditor extends HandlebarsApplicationMixin(Applicatio
         ? tabData.threatStatus
         : String(raw.status ?? "");
 
+    const newImage = String(raw.image ?? "").trim();
     const payload = {
       name: String(raw.name ?? "").trim(),
       subtitle: String(raw.subtitle ?? "").trim(),
       firstImpression: String(raw.firstImpression ?? "").trim(),
       encounterNote: String(raw.encounterNote ?? "").trim(),
-      image: String(raw.image ?? "").trim(),
+      image: newImage,
       imageCredit: String(raw.imageCredit ?? "").trim(),
       imageMode: raw.imageMode || "portrait",
       status,
@@ -223,6 +239,22 @@ export class LorekeeperEntryEditor extends HandlebarsApplicationMixin(Applicatio
     const doc = this.entryId
       ? await updateEntry(this.entryId, payload)
       : await createEntry(this.tab, payload);
+
+    // If GM changed the displayed image on an entry whose revealed block(s) had an image override,
+    // clear those revealed overrides so the newly chosen image takes effect immediately.
+    if (this.entryId && newImage !== this.initialEffectiveImage) {
+      const updated = getEntryById(this.entryId);
+      for (const block of updated?.blocks ?? []) {
+        if (block.revealed && block.overrides?.image) {
+          await updateBlock(this.entryId, block.id, {
+            name: block.name,
+            inGameDate: block.inGameDate,
+            content: block.content,
+            overrides: { ...block.overrides, image: "" }
+          });
+        }
+      }
+    }
 
     if (doc) this.onSaved?.(doc);
   }
