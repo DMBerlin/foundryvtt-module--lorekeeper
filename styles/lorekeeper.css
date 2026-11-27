@@ -895,24 +895,26 @@
 /* Scene Control Unread Indicator */
 [data-tool="lorekeeper"].has-unread {
   position: relative;
+  overflow: visible;
 }
 
 [data-tool="lorekeeper"].has-unread::after {
   content: attr(data-unread-count);
   position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
+  top: 2px;
+  right: 2px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
   border-radius: 999px;
   background: #f5dca0;
   color: #160e0a;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
-  line-height: 16px;
+  line-height: 14px;
   text-align: center;
-  box-shadow: 0 0 8px rgba(245, 220, 160, 0.75);
+  box-shadow: 0 0 6px rgba(245, 220, 160, 0.7);
+  pointer-events: none;
 }
 
 /* Discovery Toast */
