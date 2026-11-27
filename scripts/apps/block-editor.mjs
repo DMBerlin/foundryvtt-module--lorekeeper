@@ -27,25 +27,39 @@ export class LorekeeperBlockEditor extends HandlebarsApplicationMixin(Applicatio
     form: { template: `modules/${MODULE_ID}/templates/block-editor.hbs` }
   };
 
+  static #openWindows = new Map();
+
   static openSingleton(opts = {}) {
+    const key = opts.blockId
+      ? `block:${opts.entryId}:${opts.blockId}`
+      : `block:new:${opts.entryId}`;
+    const existing = this.#openWindows.get(key);
+    if (existing) {
+      if (existing.rendered) existing.bringToFront();
+      return existing;
+    }
     const id = opts.blockId
       ? `lorekeeper-block-editor-${opts.entryId}-${opts.blockId}`
       : `lorekeeper-block-editor-new-${opts.entryId}`;
-    const existing = foundry.applications.instances.get(id);
-    if (existing) {
-      existing.bringToFront();
-      return existing;
-    }
-    const app = new this({ ...opts, id });
+    const app = new this({ ...opts, id, singletonKey: key });
+    this.#openWindows.set(key, app);
     app.render({ force: true });
     return app;
   }
 
-  constructor({ entryId, blockId = null, onSaved = null, id } = {}) {
+  constructor({ entryId, blockId = null, onSaved = null, id, singletonKey = null } = {}) {
     super(id ? { id } : {});
+    this._singletonKey = singletonKey;
     this.entryId = entryId;
     this.blockId = blockId;
     this.onSaved = onSaved;
+  }
+
+  async _onClose(options) {
+    if (this._singletonKey) {
+      LorekeeperBlockEditor.#openWindows.delete(this._singletonKey);
+    }
+    return super._onClose(options);
   }
 
   get title() {

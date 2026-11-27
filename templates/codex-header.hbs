@@ -15,6 +15,26 @@
         <i class="fa-solid {{#if silentMode}}fa-bell-slash{{else}}fa-bell{{/if}}"></i>
       </button>
     {{/if}}
+
+    <button
+      type="button"
+      class="lk-corner-btn {{#if searchOpen}}is-gold{{/if}}"
+      data-action="toggleSearch"
+      title="{{lkLocalize 'LOREKEEPER.Actions.SearchPlaceholder'}}"
+    >
+      <i class="fa-solid fa-magnifying-glass"></i>
+    </button>
+
+    {{#if searchOpen}}
+      <input
+        type="search"
+        name="lk-search"
+        class="lk-corner-search"
+        value="{{searchQuery}}"
+        placeholder="{{lkLocalize 'LOREKEEPER.Actions.SearchPlaceholder'}}"
+        autocomplete="off"
+      />
+    {{/if}}
   </div>
 
   <nav class="lk-icon-nav" role="tablist">
@@ -37,25 +57,6 @@
   </nav>
 
   <div class="lk-corner-right">
-    {{#if searchOpen}}
-      <input
-        type="search"
-        name="lk-search"
-        class="lk-corner-search"
-        value="{{searchQuery}}"
-        placeholder="{{lkLocalize 'LOREKEEPER.Actions.SearchPlaceholder'}}"
-        autocomplete="off"
-      />
-    {{/if}}
-    <button
-      type="button"
-      class="lk-corner-btn {{#if searchOpen}}is-gold{{/if}}"
-      data-action="toggleSearch"
-      title="{{lkLocalize 'LOREKEEPER.Actions.SearchPlaceholder'}}"
-    >
-      <i class="fa-solid fa-magnifying-glass"></i>
-    </button>
-
     <button
       type="button"
       class="lk-exit-btn"
