@@ -1,20 +1,26 @@
-/* Lorekeeper Default Theme: Clay & Ember (The Witcher 3 inspired dark umber -> clay red) */
+/* Lorekeeper Default Theme: Clay & Ember (Ember + The Witcher 3 inspired) */
 
 .lorekeeper-app[data-theme="clay-ember"] {
-  --lk-bg-top: #1a120e;
-  --lk-bg-mid: #2a1813;
-  --lk-bg-bottom: #5a241b;
-  --lk-surface: rgba(20, 13, 10, 0.82);
-  --lk-surface-elevated: rgba(34, 21, 16, 0.90);
-  --lk-surface-hover: rgba(50, 30, 22, 0.92);
-  --lk-border: rgba(196, 152, 92, 0.28);
-  --lk-border-strong: rgba(212, 166, 86, 0.60);
-  --lk-text-primary: #ebe0ce;
-  --lk-text-muted: #b59e82;
-  --lk-accent: #d4a656;
-  --lk-accent-soft: rgba(212, 166, 86, 0.16);
-  --lk-danger: #c44933;
-  --lk-success: #8fa176;
+  --lk-bg-top: #140e0c;
+  --lk-bg-mid: #1d1211;
+  --lk-bg-bottom: #4b1a18;
+  --lk-veil: rgba(0, 0, 0, 0.22);
+  --lk-veil-strong: rgba(0, 0, 0, 0.36);
+  --lk-border-faint: rgba(232, 220, 200, 0.12);
+  --lk-border: rgba(232, 220, 200, 0.24);
+  --lk-border-strong: rgba(232, 220, 200, 0.45);
+  --lk-text-primary: #efe6d8;
+  --lk-text-prose: #d8cfc2;
+  --lk-text-muted: #9e9183;
+  --lk-text-dim: #73675d;
+  --lk-accent: #f3d796;
+  --lk-icon-inactive: rgba(226, 216, 202, 0.62);
+  --lk-icon-active: #fce4a6;
+  --lk-icon-glow: rgba(246, 204, 118, 0.55);
+  --lk-scrollbar: #7d252b;
+  --lk-danger: #c95240;
+  --lk-success: #92a67a;
   --lk-font-display: "Cinzel", Georgia, "Times New Roman", serif;
+  --lk-font-prose: Georgia, "Times New Roman", serif;
   --lk-font-body: "Signika", system-ui, -apple-system, sans-serif;
 }

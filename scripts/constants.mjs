@@ -12,11 +12,11 @@ export const TABS = Object.freeze([
 ]);
 
 export const TAB_ICONS = Object.freeze({
-  journal: "fa-solid fa-book-open",
-  quests: "fa-solid fa-scroll",
-  discoveries: "fa-solid fa-compass",
+  journal: "fa-solid fa-book",
+  quests: "fa-solid fa-exclamation",
+  discoveries: "fa-solid fa-map",
   threats: "fa-solid fa-skull",
-  characters: "fa-solid fa-users"
+  characters: "fa-solid fa-crown"
 });
 
 export const IMAGE_MODES = Object.freeze(["portrait", "medallion", "banner"]);

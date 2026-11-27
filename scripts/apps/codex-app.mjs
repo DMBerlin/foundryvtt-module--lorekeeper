@@ -81,7 +81,6 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       selectTab: LorekeeperApp.#onSelectTab,
       selectEntry: LorekeeperApp.#onSelectEntry,
       setFilter: LorekeeperApp.#onSetFilter,
-      toggleViewMode: LorekeeperApp.#onToggleViewMode,
       toggleSilentMode: LorekeeperApp.#onToggleSilentMode,
       newEntry: LorekeeperApp.#onNewEntry,
       editEntry: LorekeeperApp.#onEditEntry,
@@ -105,7 +104,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     header: { template: `modules/${MODULE_ID}/templates/codex-header.hbs` },
     sidebar: {
       template: `modules/${MODULE_ID}/templates/codex-sidebar.hbs`,
-      scrollable: [".lk-entry-list"]
+      scrollable: [".lk-index-list"]
     },
     detail: {
       template: `modules/${MODULE_ID}/templates/codex-detail.hbs`,
@@ -118,7 +117,6 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   searchQuery = "";
   activeFilter = "all";
   activePrepTag = "";
-  characterViewMode = "list";
   silentMode = false;
 
   #escHandler = null;
@@ -148,9 +146,10 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.element.dataset.theme = theme;
     this.element.dataset.displayMode = displayMode;
 
-    // Bind search & prepTag inputs in header
+    // Bind quiet search & prepTag inputs
     const searchInput = this.element.querySelector("input[name='lk-search']");
-    if (searchInput) {
+    if (searchInput && !searchInput.dataset.bound) {
+      searchInput.dataset.bound = "1";
       searchInput.addEventListener("input", ev => {
         window.clearTimeout(this.#searchTimer);
         this.#searchTimer = window.setTimeout(() => {
@@ -161,7 +160,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     const prepSelect = this.element.querySelector("select[name='lk-prep-tag']");
-    if (prepSelect) {
+    if (prepSelect && !prepSelect.dataset.bound) {
+      prepSelect.dataset.bound = "1";
       prepSelect.addEventListener("change", ev => {
         this.activePrepTag = ev.target.value;
         this.render({ parts: ["sidebar", "detail"] });
@@ -194,13 +194,6 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (partId === "header") {
       const unread = getUnreadCounts();
       return {
-        isGM,
-        worldTitle: game.world?.title ?? game.i18n.localize("LOREKEEPER.Title"),
-        activeTab: this.activeTab,
-        searchQuery: this.searchQuery,
-        activePrepTag: this.activePrepTag,
-        prepTags: isGM ? getAllPrepTags() : [],
-        silentMode: this.silentMode,
         tabs: TABS.map(id => ({
           id,
           icon: TAB_ICONS[id],
@@ -219,7 +212,6 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
         prepTag: this.activePrepTag
       });
 
-      // Keep selection valid
       if (this.selectedEntryId && !entries.some(e => e.id === this.selectedEntryId)) {
         this.selectedEntryId = entries[0]?.id ?? null;
       } else if (!this.selectedEntryId && entries.length > 0) {
@@ -235,8 +227,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       return {
         isGM,
         activeTab: this.activeTab,
-        isCharacters: this.activeTab === "characters",
-        characterViewMode: this.characterViewMode,
+        indexTitle: game.i18n.localize(`LOREKEEPER.Tabs.${this.activeTab}`),
         filters,
         hasFilters: filters.length > 0,
         entries: entries.map((e, index) => ({
@@ -244,6 +235,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
           selected: e.id === this.selectedEntryId,
           isFirst: index === 0,
           isLast: index === entries.length - 1,
+          blockCount: e.blocks.length,
           statusLabel: this.#localizeStatus(e.flags.tab, e.effectiveStatus)
         }))
       };
@@ -251,8 +243,19 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     if (partId === "detail") {
       const entry = getEntryById(this.selectedEntryId);
+      const base = {
+        isGM,
+        activeTab: this.activeTab,
+        tabTitle: game.i18n.localize(`LOREKEEPER.Tabs.${this.activeTab}`),
+        tabIcon: TAB_ICONS[this.activeTab],
+        searchQuery: this.searchQuery,
+        activePrepTag: this.activePrepTag,
+        prepTags: isGM ? getAllPrepTags() : [],
+        silentMode: this.silentMode
+      };
+
       if (!entry || entry.flags.tab !== this.activeTab) {
-        return { isGM, entry: null, activeTab: this.activeTab };
+        return { ...base, entry: null };
       }
 
       const enrichedBlocks = await Promise.all(
@@ -271,8 +274,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       );
 
       return {
-        isGM,
-        activeTab: this.activeTab,
+        ...base,
         entry: {
           ...entry,
           statusLabel: this.#localizeStatus(entry.flags.tab, entry.effectiveStatus),
@@ -341,14 +343,9 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.render({ parts: ["sidebar", "detail"] });
   }
 
-  static #onToggleViewMode() {
-    this.characterViewMode = this.characterViewMode === "list" ? "grid" : "list";
-    this.render({ parts: ["sidebar"] });
-  }
-
   static #onToggleSilentMode() {
     this.silentMode = !this.silentMode;
-    this.render({ parts: ["header"] });
+    this.render({ parts: ["detail"] });
   }
 
   static #onNewEntry() {

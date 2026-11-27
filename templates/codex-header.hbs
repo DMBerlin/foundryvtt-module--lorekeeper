@@ -1,75 +1,30 @@
 <header class="lk-header">
-  <div class="lk-brand">
-    <i class="fa-solid fa-book-atlas lk-brand-icon"></i>
-    <div class="lk-brand-text">
-      <span class="lk-brand-title">{{localize "LOREKEEPER.Title"}}</span>
-      <span class="lk-brand-world">{{worldTitle}}</span>
-    </div>
-  </div>
-
-  <nav class="lk-tabs" role="tablist">
+  <nav class="lk-icon-nav" role="tablist">
     {{#each tabs}}
       <button
         type="button"
-        class="lk-tab {{#if active}}is-active{{/if}}"
+        class="lk-icon-tab {{#if active}}is-active{{/if}}"
         data-action="selectTab"
         data-tab="{{id}}"
         role="tab"
         aria-selected="{{active}}"
+        title="{{label}}"
       >
         <i class="{{icon}}"></i>
-        <span>{{label}}</span>
         {{#if unreadCount}}
-          <span class="lk-badge">{{unreadCount}}</span>
+          <span class="lk-tab-dot" title="{{unreadCount}}"></span>
         {{/if}}
       </button>
     {{/each}}
   </nav>
 
-  <div class="lk-header-controls">
-    <div class="lk-search-box">
-      <i class="fa-solid fa-magnifying-glass"></i>
-      <input
-        type="search"
-        name="lk-search"
-        value="{{searchQuery}}"
-        placeholder="{{localize 'LOREKEEPER.Actions.SearchPlaceholder'}}"
-        autocomplete="off"
-      />
-    </div>
-
-    {{#if isGM}}
-      {{#if prepTags.length}}
-        <select name="lk-prep-tag" class="lk-prep-select" title="{{localize 'LOREKEEPER.Editor.PrepTags'}}">
-          <option value="">{{localize "LOREKEEPER.Filters.allPrep"}}</option>
-          {{#each prepTags}}
-            <option value="{{this}}" {{#if (eq this ../activePrepTag)}}selected{{/if}}>#{{this}}</option>
-          {{/each}}
-        </select>
-      {{/if}}
-
-      <button
-        type="button"
-        class="lk-icon-btn {{#if silentMode}}is-active{{/if}}"
-        data-action="toggleSilentMode"
-        title="{{localize 'LOREKEEPER.Actions.SilentMode'}}"
-      >
-        <i class="fa-solid {{#if silentMode}}fa-bell-slash{{else}}fa-bell{{/if}}"></i>
-      </button>
-
-      <button type="button" class="lk-btn lk-btn-primary" data-action="newEntry">
-        <i class="fa-solid fa-plus"></i>
-        <span>{{localize "LOREKEEPER.Actions.NewEntry"}}</span>
-      </button>
-    {{/if}}
-
-    <button
-      type="button"
-      class="lk-icon-btn lk-close-btn"
-      data-action="closeCodex"
-      title="{{localize 'LOREKEEPER.Actions.Close'}}"
-    >
-      <i class="fa-solid fa-xmark"></i>
-    </button>
-  </div>
+  <button
+    type="button"
+    class="lk-exit-btn"
+    data-action="closeCodex"
+    title="{{localize 'LOREKEEPER.Actions.Close'}}"
+  >
+    <i class="fa-regular fa-circle-xmark"></i>
+    <span>{{localize "LOREKEEPER.Actions.Close"}}</span>
+  </button>
 </header>
