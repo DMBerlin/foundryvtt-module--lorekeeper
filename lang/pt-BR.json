@@ -79,7 +79,12 @@
     "Fields": {
       "Name": "Nome",
       "Subtitle": "Subtítulo / Epíteto",
+      "FirstImpression": "Impressão Inicial (Itálico / Olhos de Forasteiro)",
+      "FirstImpressionHint": "Descrição sensorial de como o grupo percebe esta entrada pela primeira vez...",
+      "EncounterNote": "Registro de Encontro / Descoberta",
+      "EncounterNoteHint": "Ex.: Encontrada no Capítulo 1 — Caravançará das Três Luas.",
       "Image": "Imagem",
+      "ImageCredit": "Legenda / Crédito da Arte",
       "ImageMode": "Enquadramento da Imagem",
       "Status": "Status",
       "Priority": "Prioridade",
@@ -153,6 +158,10 @@
     "Confirm": {
       "DeleteEntry": "Excluir permanentemente <strong>{name}</strong> e todos os seus blocos evolutivos?",
       "DeleteBlock": "Excluir permanentemente este bloco evolutivo?"
+    },
+    "Groups": {
+      "Unaffiliated": "Sem Afiliação",
+      "Chronicle": "Crônica"
     },
     "Toast": {
       "Updated": "Lorekeeper Atualizado — {tab}: {name}"

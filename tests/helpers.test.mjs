@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  groupEntriesForIndex,
   isEntryUnread,
   matchesSearch,
   normalizeEntryFlags,
@@ -83,4 +84,18 @@ test("normalizeEntryFlags sets clean tab defaults", () => {
   assert.deepEqual(flags.tags, ["al-riyad", "urgente"]);
   assert.equal(flags.tabData.priority, "main");
   assert.deepEqual(flags.tabData.objectives, []);
+});
+
+test("groupEntriesForIndex groups characters by affiliation and counts items", () => {
+  const chars = [
+    { id: "1", flags: { tabData: { affiliation: "Casa al-Falak" } } },
+    { id: "2", flags: { tabData: { affiliation: "Casa al-Falak" } } },
+    { id: "3", flags: { tabData: { affiliation: "" } } }
+  ];
+  const groups = groupEntriesForIndex(chars, "characters", k => k);
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].label, "Casa al-Falak");
+  assert.equal(groups[0].count, 2);
+  assert.equal(groups[1].label, "LOREKEEPER.Groups.Unaffiliated");
+  assert.equal(groups[1].count, 1);
 });

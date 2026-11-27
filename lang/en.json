@@ -79,7 +79,12 @@
     "Fields": {
       "Name": "Name",
       "Subtitle": "Subtitle / Epithet",
+      "FirstImpression": "First Impression (Italic Flavor)",
+      "FirstImpressionHint": "Sensory description of how the party first perceives this entry...",
+      "EncounterNote": "Discovery / Encounter Note",
+      "EncounterNoteHint": "e.g. Encountered on Day 1 at the Caravanserai of the Three Moons.",
       "Image": "Image",
+      "ImageCredit": "Image Caption / Credit",
       "ImageMode": "Image Framing",
       "Status": "Status",
       "Priority": "Priority",
@@ -153,6 +158,10 @@
     "Confirm": {
       "DeleteEntry": "Delete <strong>{name}</strong> and all of its progressive blocks permanently?",
       "DeleteBlock": "Delete this progressive block permanently?"
+    },
+    "Groups": {
+      "Unaffiliated": "Unaffiliated",
+      "Chronicle": "Chronicle"
     },
     "Toast": {
       "Updated": "Lorekeeper Updated — {tab}: {name}"

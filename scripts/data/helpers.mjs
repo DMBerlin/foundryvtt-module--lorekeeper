@@ -97,7 +97,10 @@ export function normalizeEntryFlags(raw = {}, fallbackTab = "journal") {
     tab,
     status: String(raw.status ?? defaultStatus),
     subtitle: String(raw.subtitle ?? ""),
+    firstImpression: String(raw.firstImpression ?? ""),
+    encounterNote: String(raw.encounterNote ?? ""),
     image: String(raw.image ?? ""),
+    imageCredit: String(raw.imageCredit ?? ""),
     imageMode,
     tags: parseTagList(raw.tags ?? []),
     prepTags: parseTagList(raw.prepTags ?? []),
@@ -141,9 +144,55 @@ export function sortEntries(entries, tab) {
 }
 
 /**
+ * Group entries for the minimal Ember-style left index.
+ * @param {Array<object>} entries
+ * @param {string} tab
+ * @param {(key: string) => string} localize
+ * @returns {Array<{ key: string, label: string, count: number, items: Array<object> }>}
+ */
+export function groupEntriesForIndex(entries, tab, localize = k => k) {
+  const map = new Map();
+  const push = (key, label, item) => {
+    if (!map.has(key)) map.set(key, { key, label, items: [] });
+    map.get(key).items.push(item);
+  };
+
+  for (const item of entries) {
+    const td = item.flags?.tabData ?? {};
+    if (tab === "characters") {
+      const aff = String(td.affiliation ?? "").trim();
+      const label = aff || localize("LOREKEEPER.Groups.Unaffiliated");
+      push(label.toLowerCase(), label, item);
+    } else if (tab === "threats") {
+      const type = td.threatType || "antagonist";
+      push(type, localize(`LOREKEEPER.ThreatType.${type}`), item);
+    } else if (tab === "discoveries") {
+      const cat = td.subCategory || "places";
+      push(cat, localize(`LOREKEEPER.DiscoveryCategory.${cat}`), item);
+    } else if (tab === "quests") {
+      const st = td.questStatus || "active";
+      if (st === "active") {
+        const prio = td.priority || "main";
+        push(`active-${prio}`, localize(`LOREKEEPER.QuestPriority.${prio}`), item);
+      } else {
+        push(st, localize(`LOREKEEPER.QuestStatus.${st}`), item);
+      }
+    } else {
+      const act = String(td.act || td.chapter || "").trim();
+      const label = act || localize("LOREKEEPER.Groups.Chronicle");
+      push(label.toLowerCase(), label, item);
+    }
+  }
+
+  return [...map.values()].map(g => ({
+    ...g,
+    count: g.items.length
+  }));
+}
+
+/**
  * Resolve effective identity (name, subtitle, image, status) from base metadata
- * plus overrides on REVEALED blocks only (Branch 2.3: protects GM from accidental
- * spoken spoilers while flagging `hasFutureOverrides` if locked blocks carry overrides).
+ * plus overrides on REVEALED blocks only (Branch 2.3).
  *
  * @param {{ name: string, flags: object }} entry
  * @param {Array<{ revealed: boolean, sort?: number, overrides?: object }>} blocks
@@ -205,6 +254,8 @@ export function matchesSearch(entryView, query) {
     entryView.effectiveName,
     entryView.name,
     entryView.effectiveSubtitle,
+    entryView.flags?.firstImpression,
+    entryView.flags?.encounterNote,
     ...(entryView.flags?.tags ?? []),
     ...(entryView.flags?.prepTags ?? []),
     entryView.flags?.tabData?.act,

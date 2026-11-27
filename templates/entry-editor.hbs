@@ -9,6 +9,11 @@
     <input type="text" name="subtitle" value="{{subtitle}}" />
   </div>
 
+  <div class="lk-form-row">
+    <label>{{localize "LOREKEEPER.Fields.FirstImpression"}}</label>
+    <textarea name="firstImpression" rows="3" placeholder="{{localize 'LOREKEEPER.Fields.FirstImpressionHint'}}">{{firstImpression}}</textarea>
+  </div>
+
   <div class="lk-form-grid">
     <div class="lk-form-row">
       <label>{{localize "LOREKEEPER.Fields.Image"}}</label>
@@ -21,12 +26,24 @@
     </div>
 
     <div class="lk-form-row">
+      <label>{{localize "LOREKEEPER.Fields.ImageCredit"}}</label>
+      <input type="text" name="imageCredit" value="{{imageCredit}}" placeholder="Portrait by..." />
+    </div>
+  </div>
+
+  <div class="lk-form-grid">
+    <div class="lk-form-row">
       <label>{{localize "LOREKEEPER.Fields.ImageMode"}}</label>
       <select name="imageMode">
         {{#each imageModes}}
           <option value="{{id}}" {{#if (eq id ../imageMode)}}selected{{/if}}>{{label}}</option>
         {{/each}}
       </select>
+    </div>
+
+    <div class="lk-form-row">
+      <label>{{localize "LOREKEEPER.Fields.EncounterNote"}}</label>
+      <input type="text" name="encounterNote" value="{{encounterNote}}" placeholder="{{localize 'LOREKEEPER.Fields.EncounterNoteHint'}}" />
     </div>
   </div>
 

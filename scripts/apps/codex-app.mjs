@@ -1,16 +1,12 @@
 import {
-  CHARACTER_STATUSES,
   DEFAULT_THEME_ID,
-  DISCOVERY_CATEGORIES,
   DISPLAY_MODES,
   MODULE_ID,
-  QUEST_PRIORITIES,
-  QUEST_STATUSES,
   SETTINGS,
   TABS,
-  TAB_ICONS,
-  THREAT_TYPES
+  TAB_ICONS
 } from "../constants.mjs";
+import { groupEntriesForIndex } from "../data/helpers.mjs";
 import {
   cycleQuestObjective,
   deleteBlock,
@@ -30,41 +26,11 @@ import { LorekeeperEntryEditor } from "./entry-editor.mjs";
 import { LorekeeperBlockEditor } from "./block-editor.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+const ART_PILLAR_TABS = new Set(["discoveries", "threats", "characters"]);
 
 function enrichHtml(html) {
   const impl = foundry.applications?.ux?.TextEditor?.implementation ?? globalThis.TextEditor;
   return impl.enrichHTML(String(html ?? ""), { async: true });
-}
-
-function getFiltersForTab(tab) {
-  switch (tab) {
-    case "quests":
-      return [
-        { id: "all", label: "LOREKEEPER.Filters.all" },
-        ...QUEST_PRIORITIES.map(p => ({ id: p, label: `LOREKEEPER.QuestPriority.${p}` })),
-        ...QUEST_STATUSES.filter(s => s !== "active").map(s => ({
-          id: s,
-          label: `LOREKEEPER.QuestStatus.${s}`
-        }))
-      ];
-    case "discoveries":
-      return [
-        { id: "all", label: "LOREKEEPER.Filters.all" },
-        ...DISCOVERY_CATEGORIES.map(c => ({ id: c, label: `LOREKEEPER.DiscoveryCategory.${c}` }))
-      ];
-    case "threats":
-      return [
-        { id: "all", label: "LOREKEEPER.Filters.all" },
-        ...THREAT_TYPES.map(t => ({ id: t, label: `LOREKEEPER.ThreatType.${t}` }))
-      ];
-    case "characters":
-      return [
-        { id: "all", label: "LOREKEEPER.Filters.all" },
-        ...CHARACTER_STATUSES.map(s => ({ id: s, label: `LOREKEEPER.CharacterStatus.${s}` }))
-      ];
-    default:
-      return [];
-  }
 }
 
 export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
@@ -80,7 +46,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       closeCodex: LorekeeperApp.#onClose,
       selectTab: LorekeeperApp.#onSelectTab,
       selectEntry: LorekeeperApp.#onSelectEntry,
-      setFilter: LorekeeperApp.#onSetFilter,
+      toggleSearch: LorekeeperApp.#onToggleSearch,
       toggleSilentMode: LorekeeperApp.#onToggleSilentMode,
       newEntry: LorekeeperApp.#onNewEntry,
       editEntry: LorekeeperApp.#onEditEntry,
@@ -104,7 +70,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     header: { template: `modules/${MODULE_ID}/templates/codex-header.hbs` },
     sidebar: {
       template: `modules/${MODULE_ID}/templates/codex-sidebar.hbs`,
-      scrollable: [".lk-index-list"]
+      scrollable: [".lk-index-scroll"]
     },
     detail: {
       template: `modules/${MODULE_ID}/templates/codex-detail.hbs`,
@@ -115,7 +81,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   activeTab = "journal";
   selectedEntryId = null;
   searchQuery = "";
-  activeFilter = "all";
+  searchOpen = false;
   activePrepTag = "";
   silentMode = false;
 
@@ -124,10 +90,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** Open directly to a specific tab and entry. */
   async openEntry(tab, entryId) {
-    if (TABS.includes(tab)) {
-      this.activeTab = tab;
-      this.activeFilter = "all";
-    }
+    if (TABS.includes(tab)) this.activeTab = tab;
     this.selectedEntryId = entryId ?? null;
     if (entryId) await markEntryRead(entryId);
     await this.render({ force: true });
@@ -145,8 +108,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const displayMode = game.settings.get(MODULE_ID, SETTINGS.DISPLAY_MODE) || DISPLAY_MODES.FULLSCREEN;
     this.element.dataset.theme = theme;
     this.element.dataset.displayMode = displayMode;
+    this.element.dataset.hasArt = String(ART_PILLAR_TABS.has(this.activeTab));
 
-    // Bind quiet search & prepTag inputs
     const searchInput = this.element.querySelector("input[name='lk-search']");
     if (searchInput && !searchInput.dataset.bound) {
       searchInput.dataset.bound = "1";
@@ -168,7 +131,6 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       });
     }
 
-    // Bind ESC to close
     if (!this.#escHandler) {
       this.#escHandler = ev => {
         if (ev.key === "Escape" && this.rendered) {
@@ -194,6 +156,12 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (partId === "header") {
       const unread = getUnreadCounts();
       return {
+        isGM,
+        searchOpen: this.searchOpen || Boolean(this.searchQuery),
+        searchQuery: this.searchQuery,
+        activePrepTag: this.activePrepTag,
+        prepTags: isGM ? getAllPrepTags() : [],
+        silentMode: this.silentMode,
         tabs: TABS.map(id => ({
           id,
           icon: TAB_ICONS[id],
@@ -208,7 +176,6 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const entries = getEntries({
         tab: this.activeTab,
         search: this.searchQuery,
-        filter: this.activeFilter,
         prepTag: this.activePrepTag
       });
 
@@ -218,40 +185,41 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
         this.selectedEntryId = entries[0].id;
       }
 
-      const filters = getFiltersForTab(this.activeTab).map(f => ({
-        ...f,
-        label: game.i18n.localize(f.label),
-        active: f.id === this.activeFilter
+      const decorated = entries.map((e, index) => ({
+        ...e,
+        selected: e.id === this.selectedEntryId,
+        isFirst: index === 0,
+        isLast: index === entries.length - 1,
+        rightMeta: this.activeTab === "threats"
+          ? this.#localizeStatus("threats", e.effectiveStatus)
+          : (this.activeTab === "journal" || this.activeTab === "quests") && e.blocks.length > 0
+            ? String(e.blocks.length)
+            : ""
       }));
+
+      const groups = groupEntriesForIndex(
+        decorated,
+        this.activeTab,
+        key => game.i18n.localize(key)
+      );
 
       return {
         isGM,
         activeTab: this.activeTab,
-        indexTitle: game.i18n.localize(`LOREKEEPER.Tabs.${this.activeTab}`),
-        filters,
-        hasFilters: filters.length > 0,
-        entries: entries.map((e, index) => ({
-          ...e,
-          selected: e.id === this.selectedEntryId,
-          isFirst: index === 0,
-          isLast: index === entries.length - 1,
-          blockCount: e.blocks.length,
-          statusLabel: this.#localizeStatus(e.flags.tab, e.effectiveStatus)
-        }))
+        groups,
+        hasEntries: entries.length > 0
       };
     }
 
     if (partId === "detail") {
       const entry = getEntryById(this.selectedEntryId);
+      const hasArtPillar = ART_PILLAR_TABS.has(this.activeTab);
       const base = {
         isGM,
         activeTab: this.activeTab,
+        hasArtPillar,
         tabTitle: game.i18n.localize(`LOREKEEPER.Tabs.${this.activeTab}`),
-        tabIcon: TAB_ICONS[this.activeTab],
-        searchQuery: this.searchQuery,
-        activePrepTag: this.activePrepTag,
-        prepTags: isGM ? getAllPrepTags() : [],
-        silentMode: this.silentMode
+        tabIcon: TAB_ICONS[this.activeTab]
       };
 
       if (!entry || entry.flags.tab !== this.activeTab) {
@@ -273,35 +241,55 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
         }))
       );
 
+      const metaParts = this.#buildCapsMetaLine(entry);
+
       return {
         ...base,
         entry: {
           ...entry,
+          metaLine: metaParts.join(" · "),
           statusLabel: this.#localizeStatus(entry.flags.tab, entry.effectiveStatus),
-          tabLabel: game.i18n.localize(`LOREKEEPER.Tabs.${entry.flags.tab}`),
           isJournal: entry.flags.tab === "journal",
           isQuest: entry.flags.tab === "quests",
           isDiscovery: entry.flags.tab === "discoveries",
           isThreat: entry.flags.tab === "threats",
           isCharacter: entry.flags.tab === "characters",
-          priorityLabel: entry.flags.tab === "quests"
-            ? game.i18n.localize(`LOREKEEPER.QuestPriority.${entry.flags.tabData.priority}`)
-            : "",
-          subCategoryLabel: entry.flags.tab === "discoveries"
-            ? game.i18n.localize(`LOREKEEPER.DiscoveryCategory.${entry.flags.tabData.subCategory}`)
-            : "",
-          threatTypeLabel: entry.flags.tab === "threats"
-            ? game.i18n.localize(`LOREKEEPER.ThreatType.${entry.flags.tabData.threatType}`)
-            : "",
-          dispositionLabel: entry.flags.tab === "characters"
-            ? game.i18n.localize(`LOREKEEPER.Disposition.${entry.flags.tabData.disposition}`)
-            : "",
           blocks: enrichedBlocks
         }
       };
     }
 
     return context;
+  }
+
+  #buildCapsMetaLine(entry) {
+    const td = entry.flags.tabData ?? {};
+    const parts = [];
+    if (entry.effectiveSubtitle) parts.push(entry.effectiveSubtitle);
+
+    if (entry.flags.tab === "characters") {
+      if (td.affiliation) parts.push(td.affiliation);
+      if (td.location) parts.push(td.location);
+      if (td.disposition && td.disposition !== "neutral") {
+        parts.push(game.i18n.localize(`LOREKEEPER.Disposition.${td.disposition}`));
+      }
+      if (entry.effectiveStatus) parts.push(this.#localizeStatus("characters", entry.effectiveStatus));
+    } else if (entry.flags.tab === "threats") {
+      if (td.threatType) parts.push(game.i18n.localize(`LOREKEEPER.ThreatType.${td.threatType}`));
+      if (entry.effectiveStatus) parts.push(this.#localizeStatus("threats", entry.effectiveStatus));
+    } else if (entry.flags.tab === "discoveries") {
+      if (td.subCategory) parts.push(game.i18n.localize(`LOREKEEPER.DiscoveryCategory.${td.subCategory}`));
+    } else if (entry.flags.tab === "quests") {
+      if (td.priority) parts.push(game.i18n.localize(`LOREKEEPER.QuestPriority.${td.priority}`));
+      if (entry.effectiveStatus) parts.push(this.#localizeStatus("quests", entry.effectiveStatus));
+      if (td.giverName) parts.push(td.giverName);
+    } else if (entry.flags.tab === "journal") {
+      if (td.act) parts.push(td.act);
+      if (td.chapter) parts.push(td.chapter);
+      if (td.inGameDate) parts.push(td.inGameDate);
+    }
+
+    return parts;
   }
 
   #localizeStatus(tab, status) {
@@ -325,7 +313,6 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const tab = target.dataset.tab;
     if (!TABS.includes(tab) || tab === this.activeTab) return;
     this.activeTab = tab;
-    this.activeFilter = "all";
     this.selectedEntryId = null;
     await this.render({ parts: ["header", "sidebar", "detail"] });
   }
@@ -338,14 +325,22 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     await this.render({ parts: ["header", "sidebar", "detail"] });
   }
 
-  static #onSetFilter(_ev, target) {
-    this.activeFilter = target.dataset.filter || "all";
-    this.render({ parts: ["sidebar", "detail"] });
+  static async #onToggleSearch() {
+    this.searchOpen = !this.searchOpen;
+    if (!this.searchOpen && this.searchQuery) {
+      this.searchQuery = "";
+      await this.render({ parts: ["header", "sidebar", "detail"] });
+      return;
+    }
+    await this.render({ parts: ["header"] });
+    if (this.searchOpen) {
+      this.element.querySelector("input[name='lk-search']")?.focus();
+    }
   }
 
   static #onToggleSilentMode() {
     this.silentMode = !this.silentMode;
-    this.render({ parts: ["detail"] });
+    this.render({ parts: ["header"] });
   }
 
   static #onNewEntry() {

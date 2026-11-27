@@ -1,65 +1,61 @@
 <aside class="lk-sidebar">
-  <div class="lk-index-heading">{{indexTitle}}</div>
+  <div class="lk-index-scroll">
+    {{#if hasEntries}}
+      {{#each groups}}
+        <section class="lk-index-group">
+          <div class="lk-index-group-head">
+            <span class="lk-index-group-title">{{label}}</span>
+            <span class="lk-index-group-count">({{count}})</span>
+          </div>
 
-  {{#if hasFilters}}
-    <div class="lk-index-filters">
-      {{#each filters}}
-        <button
-          type="button"
-          class="lk-index-filter {{#if active}}is-active{{/if}}"
-          data-action="setFilter"
-          data-filter="{{id}}"
-        >{{label}}</button>
-      {{/each}}
-    </div>
-  {{/if}}
+          <ul class="lk-index-list">
+            {{#each items}}
+              <li
+                class="lk-index-item {{#if selected}}is-selected{{/if}} {{#unless revealed}}is-hidden{{/unless}}"
+                data-action="selectEntry"
+                data-entry-id="{{id}}"
+              >
+                <span class="lk-index-label">
+                  {{#if unread}}<span class="lk-unread-dot"></span>{{/if}}
+                  {{#unless revealed}}<i class="fa-solid fa-lock lk-lock-icon"></i>{{/unless}}
+                  <span class="lk-index-name">{{effectiveName}}</span>
+                </span>
 
-  <ul class="lk-index-list">
-    {{#if entries.length}}
-      {{#each entries}}
-        <li
-          class="lk-index-item {{#if selected}}is-selected{{/if}} {{#unless revealed}}is-hidden{{/unless}}"
-          data-action="selectEntry"
-          data-entry-id="{{id}}"
-        >
-          <span class="lk-index-label">
-            {{#if unread}}<span class="lk-unread-dot"></span>{{/if}}
-            {{#unless revealed}}<i class="fa-solid fa-lock lk-lock-icon"></i>{{/unless}}
-            <span class="lk-index-name">{{effectiveName}}</span>
-          </span>
-
-          <span class="lk-index-right">
-            {{#if ../isGM}}
-              <span class="lk-index-gm-actions">
-                <button
-                  type="button"
-                  class="lk-ghost-btn"
-                  data-action="toggleRevealEntry"
-                  data-entry-id="{{id}}"
-                  title="{{#if revealed}}{{localize 'LOREKEEPER.Actions.Hide'}}{{else}}{{localize 'LOREKEEPER.Actions.Reveal'}}{{/if}}"
-                >
-                  <i class="fa-solid {{#if revealed}}fa-eye{{else}}fa-eye-slash{{/if}}"></i>
-                </button>
-                {{#unless isFirst}}
-                  <button type="button" class="lk-ghost-btn" data-action="moveEntryUp" data-entry-id="{{id}}">
-                    <i class="fa-solid fa-chevron-up"></i>
-                  </button>
-                {{/unless}}
-                {{#unless isLast}}
-                  <button type="button" class="lk-ghost-btn" data-action="moveEntryDown" data-entry-id="{{id}}">
-                    <i class="fa-solid fa-chevron-down"></i>
-                  </button>
-                {{/unless}}
-              </span>
-            {{/if}}
-            {{#if blockCount}}
-              <span class="lk-index-count">{{blockCount}}</span>
-            {{/if}}
-          </span>
-        </li>
+                <span class="lk-index-right">
+                  {{#if ../../isGM}}
+                    <span class="lk-index-gm-actions">
+                      <button
+                        type="button"
+                        class="lk-ghost-btn"
+                        data-action="toggleRevealEntry"
+                        data-entry-id="{{id}}"
+                        title="{{#if revealed}}{{localize 'LOREKEEPER.Actions.Hide'}}{{else}}{{localize 'LOREKEEPER.Actions.Reveal'}}{{/if}}"
+                      >
+                        <i class="fa-solid {{#if revealed}}fa-eye{{else}}fa-eye-slash{{/if}}"></i>
+                      </button>
+                      {{#unless isFirst}}
+                        <button type="button" class="lk-ghost-btn" data-action="moveEntryUp" data-entry-id="{{id}}">
+                          <i class="fa-solid fa-chevron-up"></i>
+                        </button>
+                      {{/unless}}
+                      {{#unless isLast}}
+                        <button type="button" class="lk-ghost-btn" data-action="moveEntryDown" data-entry-id="{{id}}">
+                          <i class="fa-solid fa-chevron-down"></i>
+                        </button>
+                      {{/unless}}
+                    </span>
+                  {{/if}}
+                  {{#if rightMeta}}
+                    <span class="lk-index-count">{{rightMeta}}</span>
+                  {{/if}}
+                </span>
+              </li>
+            {{/each}}
+          </ul>
+        </section>
       {{/each}}
     {{else}}
-      <li class="lk-index-empty">{{localize "LOREKEEPER.Empty.NoEntries"}}</li>
+      <div class="lk-index-empty">{{localize "LOREKEEPER.Empty.NoEntries"}}</div>
     {{/if}}
-  </ul>
+  </div>
 </aside>
