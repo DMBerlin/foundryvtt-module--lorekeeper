@@ -123,9 +123,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   async openEntry(tab, entryId) {
     if (TABS.includes(tab)) this.activeTab = tab;
     // A direct jump must land on its target, so drop any filter that could hide it.
-    window.clearTimeout(this.#searchTimer);
-    this.searchQuery = "";
-    this.searchOpen = false;
+    this.#clearSearch();
     const visible = entryId ? getEntryById(entryId, { asPlayer: this.playerPreview }) : null;
     this.selectedEntryId = visible?.id ?? null;
     await this.render({ force: true });
@@ -147,6 +145,13 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       toggleBlockSecret(page, event.target.secret?.id)
         .catch(err => console.error(`${MODULE_ID} | Failed to toggle secret`, err));
     });
+  }
+
+  #clearSearch() {
+    window.clearTimeout(this.#searchTimer);
+    this.#searchTimer = null;
+    this.searchQuery = "";
+    this.searchOpen = false;
   }
 
   /**
@@ -214,6 +219,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     input.addEventListener("input", ev => {
       window.clearTimeout(this.#searchTimer);
       this.#searchTimer = window.setTimeout(() => {
+        this.#searchTimer = null;
         this.searchQuery = ev.target.value;
         this.render({ parts: ["sidebar", "detail"] });
       }, 180);
@@ -223,16 +229,14 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if (ev.key !== "Escape") return;
       ev.preventDefault();
       ev.stopPropagation();
-      window.clearTimeout(this.#searchTimer);
-      this.searchOpen = false;
-      this.searchQuery = "";
+      this.#clearSearch();
       this.render({ parts: ALL_PARTS })
         .then(() => this.element?.querySelector("#lorekeeper-codex-search-toggle")?.focus());
     });
   }
 
   _onClose(options) {
-    window.clearTimeout(this.#searchTimer);
+    this.#clearSearch();
     this.#pendingRead = null;
     this.#refreshQueued = false;
     super._onClose(options);
@@ -429,12 +433,14 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static async #onToggleSearch() {
-    this.searchOpen = !this.searchOpen;
-    if (!this.searchOpen && this.searchQuery) {
-      this.searchQuery = "";
-      await this.render({ parts: ALL_PARTS });
+    if (this.searchOpen || this.searchQuery) {
+      // Cancel a pending query too, so no filter applies after the field is gone.
+      const filtered = Boolean(this.searchQuery || this.#searchTimer);
+      this.#clearSearch();
+      await this.render({ parts: filtered ? ALL_PARTS : ["header"] });
       return;
     }
+    this.searchOpen = true;
     await this.render({ parts: ["header"] });
     if (this.searchOpen) {
       this.element.querySelector("input[name='lk-search']")?.focus();
