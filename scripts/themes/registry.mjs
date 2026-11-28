@@ -24,12 +24,18 @@ class ThemeRegistry {
    * Register a theme. Themes can be styled with CSS scoped to
    * `.lorekeeper-app[data-theme="<id>"]`, with `variables`, or both.
    * Must be called during the `lorekeeper.registerThemes` hook (fired in `init`)
-   * for the theme to appear in the settings menu.
+   * for the theme to appear in the settings menu. IDs are first-come: re-registering
+   * an existing ID (including the built-in `clay-ember` fallback) is rejected.
    * @param {{ id: string, label?: string, variables?: Record<string, string> }} theme
+   * @returns {boolean} Whether the theme was registered.
    */
   register(theme) {
     if (typeof theme?.id !== "string" || !theme.id.trim()) {
       throw new Error("Lorekeeper theme registration requires a string `id`.");
+    }
+    if (this.#themes.has(theme.id)) {
+      console.warn(`${MODULE_ID} | Theme "${theme.id}" is already registered; registration ignored.`);
+      return false;
     }
     let variables = null;
     if (theme.variables) {
@@ -42,11 +48,12 @@ class ThemeRegistry {
         variables[key] = String(value);
       }
     }
-    this.#themes.set(theme.id, {
+    this.#themes.set(theme.id, Object.freeze({
       id: theme.id,
       label: theme.label ?? theme.id,
-      variables
-    });
+      variables: variables && Object.freeze(variables)
+    }));
+    return true;
   }
 
   /**

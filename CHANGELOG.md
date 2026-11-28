@@ -22,6 +22,7 @@ Não edite as seções de versão à mão.
 - Botão de cena usa apenas `onChange` no formato de controles do v14, e a versão no log vem do manifesto.
 - README reescrito (instalação, uso, configurações, API, temas e aviso de que visibilidade não é sigilo), com guias de contribuição, código de conduta, política de segurança e templates de issue/PR.
 - O estado de leitura passa a ser guardado em user.flags.lorekeeper.readRevisions; o mapa antigo lastRead é removido na atualização (redefinição única do 'não lido').
+- Registro de temas: IDs já registrados (incluindo o clay-ember padrão) são recusados com aviso; register retorna se o tema foi aceito.
 
 ### Fixed
 

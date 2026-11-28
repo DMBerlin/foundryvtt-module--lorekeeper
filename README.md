@@ -15,7 +15,7 @@ whole table reads it, and knowledge is revealed one block at a time.
 - **Progressive revelation:** each entry is a native `JournalEntry`; each narrative block is a `JournalEntryPage` of type `lorekeeper.block` whose visibility follows Foundry ownership.
 - **Evolving identity:** revealing a block can update an entry's name, subtitle, image or status.
 - **Discovery feedback:** a toast and an optional chime on reveal, plus a GM *Silent Mode* for batch prep.
-- **Player preview:** the GM can see the codex exactly as players do.
+- **Player preview:** the GM can see the codex as a player with default (non-individual) permissions would.
 - **Extensible themes:** CSS custom properties, a world-level theme setting and a registration hook.
 - **No dependencies:** works with any game system and needs no other module.
 
@@ -78,7 +78,8 @@ Hooks.once("lorekeeper.registerThemes", themes => {
 });
 ```
 
-Only `--lk-*` variables are accepted; anything you don't override falls back to the default
+IDs are first-come: `register` returns `false` and warns when an ID (including the built-in
+`clay-ember`) is already taken. Only `--lk-*` variables are accepted; anything you don't override falls back to the default
 `clay-ember` tokens. For larger changes, ship CSS scoped to
 `.lorekeeper-app[data-theme="frost"]`. See [`styles/themes/clay-ember.css`](styles/themes/clay-ember.css)
 for every available token.

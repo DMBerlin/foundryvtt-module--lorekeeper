@@ -15,6 +15,7 @@ import {
   sortEntries,
   stripSecretSections
 } from "../scripts/data/helpers.mjs";
+import { themeRegistry } from "../scripts/themes/registry.mjs";
 
 test("resolveEffectiveIdentity applies only revealed block overrides and flags locked future overrides", () => {
   const entry = {
@@ -227,4 +228,14 @@ test("player search never matches text inside unrevealed native secrets", () => 
   raw.pages[0].system.content = '<p>ok</p><section class="secret"><p>conspiração</p></section>';
   assert.equal(matchesSearch(projectEntryView(raw, { isGM: false }), "conspiração"), false);
   assert.equal(matchesSearch(projectEntryView(raw, { isGM: true }), "conspiração"), true);
+});
+
+test("themeRegistry keeps first registration, filters variables and protects the built-in fallback", t => {
+  t.mock.method(console, "warn", () => {});
+  assert.equal(themeRegistry.register({ id: "clay-ember", variables: { "--lk-accent": "red" } }), false);
+  assert.equal(themeRegistry.get("clay-ember").variables, null);
+  assert.equal(themeRegistry.register({ id: "test-theme", variables: { "--lk-accent": "#fff", color: "red" } }), true);
+  assert.deepEqual(themeRegistry.get("test-theme").variables, { "--lk-accent": "#fff" });
+  assert.equal(themeRegistry.register({ id: "test-theme" }), false);
+  assert.equal(themeRegistry.get("missing").id, "clay-ember");
 });
