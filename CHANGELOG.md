@@ -38,6 +38,7 @@ Não edite as seções de versão à mão.
 - Camadas (z-index) do codex e do toast derivam das variáveis CSS do Foundry, mantendo janelas e notificações por cima.
 - A busca de jogadores não considera mais texto dentro de segredos nativos não revelados (section.secret).
 - Uma revelação recebida durante a renderização do Codex não é mais marcada como lida sem ter sido exibida; o Codex renderiza de novo após a renderização em curso.
+- ESC não fecha mais o Codex enquanto houver posicionamento de token/região ou planejamento de movimento em andamento; o núcleo cancela essas ações primeiro.
 
 ### Security
 

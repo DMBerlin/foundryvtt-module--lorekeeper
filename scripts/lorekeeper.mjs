@@ -39,6 +39,7 @@ export function toggleLorekeeper() {
  * "dismiss" keybinding would close first. Mirrors ClientKeybindings#closeApplications.
  */
 function hasDismissableWindow() {
+  // ui.windows is the AppV1 registry; core's own dismiss handler still closes it until v16.
   if (Object.keys(ui.windows ?? {}).length) return true;
   const CameraPopout = foundry.applications.apps.av?.CameraPopout;
   for (const app of foundry.applications.instances.values()) {
@@ -52,15 +53,30 @@ function hasDismissableWindow() {
 }
 
 /**
+ * Whether a canvas placement or movement-planning workflow is in progress. These are
+ * the cases core's layer dismiss step cancels (see TokenLayer#_onDismissKey); checked
+ * without side effects so ESC keeps cancelling them while the codex is open.
+ */
+function hasCanvasInteraction() {
+  if (!canvas?.ready) return false;
+  return Boolean(
+    canvas.tokens?._placementContext ||
+    canvas.tokens?._movementPlanningContext ||
+    canvas.regions?._placementContext
+  );
+}
+
+/**
  * ESC closes the codex, but only when the core dismiss handler would otherwise
- * fall through to opening the main menu (no drag, menu, context menu, tour or window).
+ * fall through to opening the main menu (no drag, menu, context menu, tour, window
+ * or canvas placement in progress).
  * @param {KeyboardEventContext} context
  */
 function onDismissCodex(context) {
   if (!appInstance?.rendered) return false;
   if ((context?.event?.view ?? window) !== window) return false;
   if (canvas?.currentMouseManager || ui.menu?.rendered || ui.context?.element) return false;
-  if (foundry.nue?.Tour?.tourInProgress || hasDismissableWindow()) return false;
+  if (foundry.nue?.Tour?.tourInProgress || hasDismissableWindow() || hasCanvasInteraction()) return false;
   appInstance.close();
   return true;
 }
