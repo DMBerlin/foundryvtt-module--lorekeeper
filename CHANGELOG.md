@@ -45,6 +45,7 @@ Não edite as seções de versão à mão.
 - Alterações de uma mesma entrada feitas pelo mesmo cliente de Mestre (revelações, segredos, objetivos, traços, edições) são serializadas e não se sobrescrevem; a revisão calculada nesse cliente não regride, e editar uma entrada não reescreve mais lastRevealedAt.
 - Revelar um bloco sempre avança a revisão da entrada, inclusive em entradas ocultas por padrão, para que jogadores com permissão individual possam marcá-lo como lido.
 - Fechar a busca pelo botão cancela uma consulta pendente, sem deixar filtro invisível ativo.
+- Jogadores e a prévia de jogador do Mestre não veem mais o botão de revelar/ocultar segredos nativos no Codex.
 - openEntry limpa a busca ativa para sempre exibir a entrada alvo, e o foco do teclado é mantido ao alternar objetivos e traços.
 - No modo overlay, ESC deixa o núcleo soltar objetos controlados no canvas antes de fechar o Codex.
 

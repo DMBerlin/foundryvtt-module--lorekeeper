@@ -140,11 +140,18 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     // Native secret reveal buttons dispatch "change"; persist them to the block's system.content.
     this.element.addEventListener("change", event => {
       if (!foundry.utils.isElementInstanceOf(event.target, foundry.applications.elements.HTMLSecretBlockElement)) return;
+      event.stopPropagation();
+      if (!this.#canEditContent) return;
       const blockId = event.target.closest("article[data-block-id]")?.dataset.blockId;
       const page = game.journal.get(this.selectedEntryId)?.pages.get(blockId);
       toggleBlockSecret(page, event.target.secret?.id)
         .catch(err => console.error(`${MODULE_ID} | Failed to toggle secret`, err));
     });
+  }
+
+  /** Whether the viewer edits content here: a real GM outside the player preview. */
+  get #canEditContent() {
+    return Boolean(game.user?.isGM) && !this.playerPreview;
   }
 
   #clearSearch() {
@@ -189,6 +196,9 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.element.dataset.displayMode = displayMode;
     this.element.dataset.hasArt = String(this.#hasArtPillar);
     this.element.dataset.playerPreview = String(this.playerPreview && Boolean(game.user?.isGM));
+    // Core hides reveal buttons on read-only sheets; do the same for players and the preview.
+    const revealable = this.#canEditContent;
+    this.element.querySelectorAll("secret-block").forEach(block => block.revealable = revealable);
 
     if (options.parts?.includes("header")) this.#bindSearchInput();
     if (options.parts?.includes("detail")) this.#markDisplayedEntryRead();
