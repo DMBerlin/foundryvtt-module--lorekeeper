@@ -13,6 +13,7 @@ Não edite as seções de versão à mão.
 ### Added
 
 - Licença MIT (`LICENSE`) declarada no `module.json` e incluída nos pacotes de release.
+- Sheet nativa para páginas `lorekeeper.block`, permitindo ler e editar blocos pelo journal do próprio Foundry.
 
 ### Changed
 

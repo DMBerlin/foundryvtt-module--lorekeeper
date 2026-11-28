@@ -16,6 +16,7 @@ import { localize, syncWorldLanguage } from "./i18n.mjs";
 import { themeRegistry } from "./themes/registry.mjs";
 import { registerSocket } from "./socket.mjs";
 import { LorekeeperApp } from "./apps/codex-app.mjs";
+import { LorekeeperBlockPageSheet } from "./apps/block-page-sheet.mjs";
 import { clearDemoData, seedDemoData } from "./data/demo-seed.mjs";
 
 let appInstance = null;
@@ -40,8 +41,14 @@ function updateControlBadge() {
 }
 
 Hooks.once("init", () => {
-  // Register custom JournalEntryPage subtype DataModel
+  // Register custom JournalEntryPage subtype DataModel and its native journal sheet
   CONFIG.JournalEntryPage.dataModels[BLOCK_PAGE_TYPE] = LorekeeperBlockModel;
+  foundry.applications.apps.DocumentSheetConfig.registerSheet(
+    JournalEntryPage,
+    MODULE_ID,
+    LorekeeperBlockPageSheet,
+    { types: [BLOCK_PAGE_TYPE], makeDefault: true, label: "LOREKEEPER.Sheets.Block" }
+  );
 
   // Register Handlebars helper that honors the GM's world language setting
   Handlebars.registerHelper("lkLocalize", key => localize(key));
