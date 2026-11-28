@@ -489,12 +489,12 @@ async function revealBlock(entryId, blockId, revealed, { silent = false } = {}) 
     "system.revealedAt": revision
   });
 
-  if (isRevealedOwnership(doc)) {
-    // Never move the entry revision backwards (e.g. another GM revealed meanwhile).
-    const entryRevision = advanceRevision(revision, doc.flags[MODULE_ID]?.lastRevealedAt);
-    await doc.update({ [`flags.${MODULE_ID}.lastRevealedAt`]: entryRevision });
-    if (!silent) emitRevealNotification(entryId);
-  }
+  // Bump the entry even when it is hidden by default: per-user grants can still show it,
+  // and the revision is what lets those players acknowledge the new block.
+  const entryRevision = advanceRevision(revision, doc.flags[MODULE_ID]?.lastRevealedAt);
+  await doc.update({ [`flags.${MODULE_ID}.lastRevealedAt`]: entryRevision });
+  // Receivers resolve the entry with their own permissions and ignore what they cannot see.
+  if (!silent) emitRevealNotification(entryId);
 }
 
 /**
