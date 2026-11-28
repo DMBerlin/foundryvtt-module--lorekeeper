@@ -11,15 +11,15 @@
   3. 100% GM-edited (players are read-only + local unread state).
   4. Five tabs: `Journal`, `Quest Log`, `Discoveries`, `Threats`, `Characters`.
   5. Extensible theme system launching with `clay-ember` (Witcher 3 inspired dark brown to clay-red vertical gradient).
-  6. Git bare + worktrees workflow at `DMBerlin/t20-lorekeeper`.
+  6. Git bare + worktrees workflow at `DMBerlin/foundryvtt-module--lorekeeper`.
 
 ---
 
 ## Closed Decisions by Trunk
 
 ### Trunk 1 — Identity, Naming & Repository Layout
-- **1.1 Module ID:** `lorekeeper` (repo `DMBerlin/t20-lorekeeper`). Keeps `flags.lorekeeper` and `lorekeeper.block` clean and system-agnostic.
-- **1.2 Bare + Worktrees Layout:** `t20-lorekeeper/.bare` + `.git` pointer + sibling worktrees (`main/`, `feat-*/`).
+- **1.1 Module ID:** `lorekeeper` (repo `DMBerlin/foundryvtt-module--lorekeeper`). Keeps `flags.lorekeeper` and `lorekeeper.block` clean and system-agnostic.
+- **1.2 Bare + Worktrees Layout:** `.bare` + `.git` pointer + sibling worktrees (`main/`, `feat-*/`).
 - **1.3 Internationalization:** `LOREKEEPER.*` keys with `lang/en.json` and `lang/pt-BR.json` from `v0.1`.
 
 ### Trunk 2 — Data Model & Spoiler Security

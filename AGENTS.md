@@ -77,10 +77,10 @@ Este documento instrumentaliza qualquer agente ou modelo de IA (Gemini, Claude, 
 
 ## 4. Fluxo de Desenvolvimento, Foundry Local, Symlink & Deploy
 
-Este repositório usa o padrão **Git `bare` + `worktrees`** em `t20-lorekeeper/` (`.bare/` + `.git` + worktrees irmãos como `main/`, `feat-*/`).
+Este repositório usa o padrão **Git `bare` + `worktrees`** (`.bare/` + `.git` + worktrees irmãos como `main/`, `feat-*/`).
 
 ### Ambiente Foundry VTT Local & Symlink
-- **Instalação do Foundry VTT v14 local:** `/Users/daniel/Documents/FoundryVTT/FoundryVTT-14.370` (iniciado via `make start-foundry` ou `node main.mjs`).
+- **Instalação do Foundry VTT v14 local:** configurada via `FOUNDRY_APP` (padrão `$(HOME)/Documents/FoundryVTT/FoundryVTT-14.370`, iniciado via `make start-foundry` ou `node main.mjs`).
 - **Diretório de módulos (User Data):** `~/Library/Application Support/FoundryVTT/Data/modules/lorekeeper` (sobrescrevível via `FOUNDRY_DATA=...`).
 - **Symlink ativo:**
   - `make deploy` — valida (`make check`), gera o bundle limpo em `dist/lorekeeper/` + `dist/lorekeeper.zip` e cria/atualiza o symlink `~/Library/Application Support/FoundryVTT/Data/modules/lorekeeper -> <worktree>/dist/lorekeeper`.

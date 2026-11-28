@@ -18,5 +18,5 @@ See [docs/DESIGN_DECISIONS.md](docs/DESIGN_DECISIONS.md) for the full Brooks Des
 No build step is required (Vanilla ES Modules + CSS). Symlink this worktree directly into your Foundry `Data/modules/` directory as `lorekeeper`:
 
 ```bash
-ln -s "/Users/daniel/Documents/Projects/dmberlin/t20-lorekeeper/main" "<FOUNDRY_DATA>/Data/modules/lorekeeper"
+ln -s "$(pwd)" "<FOUNDRY_DATA>/Data/modules/lorekeeper"
 ```

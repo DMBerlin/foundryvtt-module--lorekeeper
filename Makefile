@@ -4,7 +4,7 @@
 #      Variáveis sobrescrevíveis: FOUNDRY_DATA, FOUNDRY_APP.
 
 FOUNDRY_MODULE := lorekeeper
-FOUNDRY_APP    ?= /Users/daniel/Documents/FoundryVTT/FoundryVTT-14.370
+FOUNDRY_APP    ?= $(HOME)/Documents/FoundryVTT/FoundryVTT-14.370
 FOUNDRY_DATA   ?= $(HOME)/Library/Application Support/FoundryVTT/Data
 DIST_DIR       := $(CURDIR)/dist
 BUNDLE_DIR     := $(DIST_DIR)/$(FOUNDRY_MODULE)
