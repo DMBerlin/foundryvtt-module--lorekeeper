@@ -51,7 +51,7 @@ export function stripSecretSections(html) {
       continue;
     }
     if (secretStart < 0) {
-      const classes = (/\bclass\s*=\s*["']([^"']*)["']/i.exec(tag)?.[1] ?? "").split(/\s+/);
+      const classes = (/\sclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tag) ?? []).slice(1).join(" ").split(/\s+/);
       if (classes.includes("secret") && !classes.includes("revealed")) {
         out += source.slice(cursor, match.index);
         secretStart = match.index;
@@ -438,9 +438,11 @@ export function matchesSearch(entryView, query) {
  *   revealed: boolean, visible: boolean, flags: object,
  *   pages: Array<{ id: string, name: string, sort?: number, revealed: boolean, visible: boolean, system?: object }>
  * }} raw
- * @param {{ isGM: boolean, readRevision?: number }} viewer
+ * @param {{ isGM: boolean, readRevision?: number, stripSecrets?: (html: string) => string }} viewer
+ *   `stripSecrets` removes unrevealed secrets from player content; the client passes a DOM-based
+ *   version with Foundry's own selector, the default is a dependency-free fallback for Node.
  */
-export function projectEntryView(raw, { isGM, readRevision = 0 }) {
+export function projectEntryView(raw, { isGM, readRevision = 0, stripSecrets = stripSecretSections }) {
   const flags = normalizeEntryFlags(raw.flags ?? {}, raw.flags?.tab);
   const read = Number(readRevision) || 0;
 
@@ -458,7 +460,7 @@ export function projectEntryView(raw, { isGM, readRevision = 0 }) {
           isNew: Boolean(isGM ? p.revealed : p.visible) && revealedAt > read,
           inGameDate: String(sys.inGameDate ?? ""),
           revealedAt,
-          content: isGM ? String(sys.content ?? "") : stripSecretSections(sys.content),
+          content: isGM ? String(sys.content ?? "") : String(stripSecrets(String(sys.content ?? ""))),
           overrides: {
             name: text(sys.overrides?.name),
             subtitle: text(sys.overrides?.subtitle),

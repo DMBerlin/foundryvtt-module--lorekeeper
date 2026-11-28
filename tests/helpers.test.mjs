@@ -239,3 +239,14 @@ test("themeRegistry keeps first registration, filters variables and protects the
   assert.equal(themeRegistry.register({ id: "test-theme" }), false);
   assert.equal(themeRegistry.get("missing").id, "clay-ember");
 });
+
+test("stripSecretSections reads the real class attribute, not data-class", () => {
+  assert.equal(stripSecretSections('<section data-class="note" class="secret"><p>x</p></section><p>y</p>'), "<p>y</p>");
+  assert.equal(stripSecretSections("<section class=secret><p>x</p></section><p>y</p>"), "<p>y</p>");
+});
+
+test("projectEntryView uses the injected secret stripper for player content only", () => {
+  const stripSecrets = () => "<p>stripped</p>";
+  assert.equal(projectEntryView(rawQuest(), { isGM: false, stripSecrets }).blocks[0].content, "<p>stripped</p>");
+  assert.equal(projectEntryView(rawQuest(), { isGM: true, stripSecrets }).blocks[0].content, "<p>ok</p>");
+});

@@ -1,4 +1,5 @@
 import { MODULE_ID } from "../constants.mjs";
+import { toggleBlockSecret } from "../data/repository.mjs";
 
 const { JournalEntryPageHandlebarsSheet } = foundry.applications.sheets.journal;
 
@@ -34,5 +35,35 @@ export class LorekeeperBlockPageSheet extends JournalEntryPageHandlebarsSheet {
         secrets: this.page.isOwner
       });
     }
+  }
+
+  /**
+   * Persist native secret reveals to `system.content`. In view mode the page renders
+   * as a plain element inside the parent JournalEntrySheet form, whose own handler
+   * would write `text.content`; intercept the event here and stop it bubbling up.
+   * @inheritDoc
+   */
+  _attachFrameListeners() {
+    super._attachFrameListeners();
+    if (this.element.tagName === "FORM") return;
+    this.element.addEventListener("change", event => this.#onSecretChange(event));
+  }
+
+  /** @inheritDoc */
+  _onChangeForm(formConfig, event) {
+    if (this.#onSecretChange(event)) return;
+    super._onChangeForm(formConfig, event);
+  }
+
+  /**
+   * @param {Event} event
+   * @returns {boolean} Whether the event was a secret toggle handled here.
+   */
+  #onSecretChange(event) {
+    if (!this.isView || !foundry.utils.isElementInstanceOf(event.target, foundry.applications.elements.HTMLSecretBlockElement)) return false;
+    event.stopPropagation();
+    toggleBlockSecret(this.page, event.target)
+      .catch(err => console.error(`${MODULE_ID} | Failed to toggle secret`, err));
+    return true;
   }
 }

@@ -18,6 +18,7 @@ import {
   reorderEntry,
   setBlockRevealed,
   setEntryRevealed,
+  toggleBlockSecret,
   toggleSubItemRevealed
 } from "../data/repository.mjs";
 import { LorekeeperEntryEditor } from "./entry-editor.mjs";
@@ -128,6 +129,18 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   refreshFromHook() {
     if (this.rendered) this.#debouncedRefresh();
     else if (this.state === ApplicationV2.RENDER_STATES.RENDERING) this.#refreshQueued = true;
+  }
+
+  async _onFirstRender(context, options) {
+    await super._onFirstRender(context, options);
+    // Native secret reveal buttons dispatch "change"; persist them to the block's system.content.
+    this.element.addEventListener("change", event => {
+      if (!foundry.utils.isElementInstanceOf(event.target, foundry.applications.elements.HTMLSecretBlockElement)) return;
+      const blockId = event.target.closest("article[data-block-id]")?.dataset.blockId;
+      const page = game.journal.get(this.selectedEntryId)?.pages.get(blockId);
+      toggleBlockSecret(page, event.target)
+        .catch(err => console.error(`${MODULE_ID} | Failed to toggle secret`, err));
+    });
   }
 
   _onRender(context, options) {

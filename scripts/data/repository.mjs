@@ -109,6 +109,19 @@ export function isCodexJournal(doc) {
 }
 
 /**
+ * Remove unrevealed secrets with the same selector `TextEditor.enrichHTML` uses, so player
+ * search and display agree. A `<template>` keeps the parsed content inert.
+ * @param {string} html
+ * @returns {string}
+ */
+function stripSecretsWithDom(html) {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  template.content.querySelectorAll("section.secret:not(.revealed)").forEach(s => s.remove());
+  return template.innerHTML;
+}
+
+/**
  * Convert a Lorekeeper JournalEntry into the view model for the current viewer.
  * @param {JournalEntry} doc
  * @param {{ isGM: boolean, asPlayer: boolean, userLastRead: Record<string, number> }} ctx
@@ -134,7 +147,7 @@ function toEntryView(doc, { isGM, asPlayer, userLastRead }) {
     visible: canView(doc, asPlayer),
     flags: doc.flags?.[MODULE_ID] ?? {},
     pages
-  }, { isGM, readRevision: Number(userLastRead?.[doc.id] ?? 0) });
+  }, { isGM, readRevision: Number(userLastRead?.[doc.id] ?? 0), stripSecrets: stripSecretsWithDom });
 }
 
 function viewerContext(asPlayer) {
@@ -274,6 +287,19 @@ export async function deleteEntry(entryId) {
   if (!game.user?.isGM) throw new Error("Only GMs can delete Lorekeeper entries.");
   const doc = game.journal.get(entryId);
   if (doc) await doc.delete();
+}
+
+/**
+ * Toggle a native secret (`<section class="secret">`) inside a block's `system.content` (GM only).
+ * Core journal handlers write `text.content`, which `lorekeeper.block` pages do not have.
+ * @param {JournalEntryPage} page
+ * @param {HTMLElement} secretBlock  The `<secret-block>` element that dispatched the toggle.
+ */
+export async function toggleBlockSecret(page, secretBlock) {
+  if (!game.user?.isGM || page?.type !== BLOCK_PAGE_TYPE || !secretBlock?.secret?.id) return;
+  const content = String(page.system.content ?? "");
+  const modified = secretBlock.toggleRevealed(content);
+  if (modified !== content) await page.update({ "system.content": modified });
 }
 
 /**
