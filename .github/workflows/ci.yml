@@ -1,4 +1,4 @@
-# Runs manifest validation, i18n parity, syntax check and unit tests on every push to main and every pull request.
+# Runs manifest validation, i18n parity, syntax check, unit tests and release packaging on every push to main and every pull request.
 name: CI
 
 on:
@@ -6,14 +6,20 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
 
-      - run: make check
+      - name: Check and package
+        run: make check && make package

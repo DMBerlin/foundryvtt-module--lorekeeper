@@ -15,7 +15,30 @@ import { fileURLToPath } from "node:url";
 
 export const SECTIONS = ["Added", "Changed", "Fixed", "Security", "Removed"];
 const UNRELEASED = "## Unreleased";
-const SEMVER = /^\d+\.\d+\.\d+$/;
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function isValidSemver(version) {
+  return typeof version === "string" && SEMVER.test(version);
+}
+
+export function compareSemver(a, b) {
+  if (!isValidSemver(a) || !isValidSemver(b)) {
+    throw new Error(`Invalid SemVer comparison: "${a}" vs "${b}"`);
+  }
+  const pa = a.split(".").map(Number);
+  const pb = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) {
+    if (pa[i] !== pb[i]) return pa[i] - pb[i];
+  }
+  return 0;
+}
+
+function isValidIsoDate(date) {
+  if (typeof date !== "string" || !ISO_DATE.test(date)) return false;
+  const parsed = new Date(`${date}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+}
 
 /** Splits the changelog into the preamble and "## " blocks. */
 function blocks(text) {
@@ -36,9 +59,20 @@ function join(parts) {
 }
 
 function unreleased(parts) {
-  const block = parts.find((b) => b.heading === UNRELEASED);
-  if (!block) throw new Error(`CHANGELOG.md: "${UNRELEASED}" heading not found`);
-  return block;
+  const matches = parts.filter((b) => b.heading === UNRELEASED);
+  if (matches.length === 0) throw new Error(`CHANGELOG.md: "${UNRELEASED}" heading not found`);
+  if (matches.length > 1) throw new Error(`CHANGELOG.md: duplicate "${UNRELEASED}" headings found`);
+  return matches[0];
+}
+
+function releasedVersions(parts) {
+  const versions = [];
+  for (const b of parts) {
+    if (!b.heading) continue;
+    const match = b.heading.match(/^## v(\S+) - /);
+    if (match && isValidSemver(match[1])) versions.push(match[1]);
+  }
+  return versions;
 }
 
 /** Entries ("- ...") of the Unreleased block, grouped by section. */
@@ -47,9 +81,18 @@ export function unreleasedEntries(text) {
   let section = null;
   for (const line of unreleased(blocks(text)).lines) {
     const heading = line.match(/^### (.+)$/);
-    if (heading) section = heading[1].trim();
-    else if (section && line.startsWith("- ")) (result[section] ??= []).push(line.slice(2));
-    else if (line.trim()) throw new Error(`CHANGELOG.md: unexpected line in Unreleased (one "- " line per entry): ${line}`);
+    if (heading) {
+      section = heading[1].trim();
+      if (!SECTIONS.includes(section)) {
+        throw new Error(`Unknown section "${section}" in Unreleased (use: ${SECTIONS.join(", ")})`);
+      }
+    } else if (section && line.startsWith("- ")) {
+      const value = line.slice(2).trim();
+      if (!value) throw new Error("CHANGELOG.md: empty entry in Unreleased");
+      (result[section] ??= []).push(value);
+    } else if (line.trim()) {
+      throw new Error(`CHANGELOG.md: unexpected line in Unreleased (one "- " line per entry): ${line}`);
+    }
   }
   return result;
 }
@@ -62,9 +105,6 @@ export function addEntry(text, section, entry) {
   const parts = blocks(text);
   const block = unreleased(parts);
   const entries = unreleasedEntries(text);
-  for (const name of Object.keys(entries)) {
-    if (!SECTIONS.includes(name)) throw new Error(`Unknown section "${name}" in Unreleased`);
-  }
   (entries[section] ??= []).push(value);
 
   const lines = [""];
@@ -80,7 +120,11 @@ export function addEntry(text, section, entry) {
 export function nextVersion(text, lastTag, currentVersion) {
   const entries = unreleasedEntries(text);
   if (!Object.keys(entries).length) throw new Error("Unreleased is empty: nothing to release");
-  if (!lastTag) return currentVersion;
+  if (!lastTag) {
+    if (!isValidSemver(currentVersion)) throw new Error(`Invalid current version "${currentVersion}"`);
+    return currentVersion;
+  }
+  if (!isValidSemver(lastTag)) throw new Error(`Invalid lastTag "${lastTag}"`);
   const [major, minor, patch] = lastTag.split(".").map(Number);
   const breaking = entries.Removed?.length || Object.values(entries).flat().some((e) => /BREAKING/.test(e));
   if (breaking) return major === 0 ? `0.${minor + 1}.0` : `${major + 1}.0.0`;
@@ -104,9 +148,17 @@ export function compatibilityLine(manifest) {
 }
 
 export function cutRelease(text, version, date, compatibility) {
-  if (!SEMVER.test(version)) throw new Error(`Invalid version "${version}"`);
+  if (!isValidSemver(version)) throw new Error(`Invalid version "${version}"`);
+  if (!isValidIsoDate(date)) throw new Error(`Invalid ISO date "${date}" (expected YYYY-MM-DD)`);
   const parts = blocks(text);
   if (parts.some((b) => b.heading?.startsWith(`## v${version} `))) throw new Error(`v${version} already exists`);
+  const existing = releasedVersions(parts);
+  if (existing.length) {
+    const highest = existing.sort(compareSemver).at(-1);
+    if (compareSemver(version, highest) <= 0) {
+      throw new Error(`Version ${version} must be greater than latest released version ${highest}`);
+    }
+  }
   if (!Object.keys(unreleasedEntries(text)).length) throw new Error("Unreleased is empty: nothing to release");
   const index = parts.indexOf(unreleased(parts));
   const lines = compatibility ? ["", compatibility, ...parts[index].lines] : parts[index].lines;
@@ -116,12 +168,17 @@ export function cutRelease(text, version, date, compatibility) {
 }
 
 export function releaseNotes(text, version) {
+  if (!isValidSemver(version)) throw new Error(`Invalid version "${version}"`);
   const block = blocks(text).find((b) => b.heading?.startsWith(`## v${version} `));
   if (!block) throw new Error(`v${version} not found in CHANGELOG.md`);
   return `${block.lines.join("\n").trim()}\n`;
 }
 
 export function updateManifest(manifest, version) {
+  if (!isValidSemver(version)) throw new Error(`Invalid version "${version}"`);
+  if (typeof manifest.url !== "string" || !manifest.url.startsWith("https://")) {
+    throw new Error("module.json: valid https 'url' is required");
+  }
   const base = manifest.url.replace(/\/$/, "");
   return { ...manifest, version, download: `${base}/releases/download/v${version}/module.zip` };
 }
@@ -131,16 +188,18 @@ export function updateManifest(manifest, version) {
 /* -------------------------------------------- */
 
 function lastTag() {
-  try {
-    const tag = execFileSync("git", ["describe", "--tags", "--abbrev=0", "--match", "v*"], {
-      stdio: ["ignore", "pipe", "ignore"]
-    })
-      .toString()
-      .trim();
-    return tag.replace(/^v/, "");
-  } catch {
-    return null;
-  }
+  const raw = execFileSync("git", ["tag", "--list", "v*"], {
+    stdio: ["ignore", "pipe", "pipe"]
+  })
+    .toString()
+    .trim();
+  if (!raw) return null;
+  const stable = raw
+    .split(/\r?\n/)
+    .map((t) => t.trim().replace(/^v/, ""))
+    .filter((v) => isValidSemver(v));
+  if (!stable.length) return null;
+  return stable.sort(compareSemver).at(-1);
 }
 
 function main([command, ...args]) {
@@ -155,8 +214,11 @@ function main([command, ...args]) {
       break;
     case "release": {
       const [version, date = new Date().toISOString().slice(0, 10)] = args;
-      writeFileSync("CHANGELOG.md", cutRelease(changelog, version, date, compatibilityLine(manifest)));
-      writeFileSync("module.json", `${JSON.stringify(updateManifest(manifest, version), null, 2)}\n`);
+      // Validate and prepare both files completely in memory before touching disk.
+      const nextChangelog = cutRelease(changelog, version, date, compatibilityLine(manifest));
+      const nextManifest = `${JSON.stringify(updateManifest(manifest, version), null, 2)}\n`;
+      writeFileSync("CHANGELOG.md", nextChangelog);
+      writeFileSync("module.json", nextManifest);
       console.log(`CHANGELOG.md and module.json updated for v${version}`);
       break;
     }

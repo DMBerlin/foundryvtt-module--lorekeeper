@@ -16,12 +16,13 @@ Leia a skill `commit` antes de começar. Trabalhe **somente** na worktree `main`
 
 ## Política de versões
 
-- O módulo **Lorekeeper** é 100% agnóstico a sistema e segue **SemVer (`X.Y.Z`)**.
+- O módulo **Lorekeeper** é 100% agnóstico a sistema e segue **SemVer estrito (`X.Y.Z`)** (sem zeros à esquerda).
 - A compatibilidade com o core do Foundry VTT é **documentada**, não codificada no número:
   - no `module.json`: `compatibility` (`minimum`, `verified` e opcionalmente `maximum`);
   - no `CHANGELOG.md`: cada versão começa com a linha `**Compatibilidade:** Foundry VTT (…)` gravada pelo `tools/changelog.mjs release`;
   - na GitHub Release: título `vX.Y.Z · Foundry VTT <verified>` e a mesma linha nas notas.
 - Tags publicadas são imutáveis: nunca mova nem reutilize uma tag que já foi enviada.
+- **Segurança recomendada no GitHub:** mantenha um *Tag Ruleset* para `v*` exigindo permissão de mantenedor e assinatura verificada no repositório.
 
 ## 1. Anunciar a intenção
 
@@ -33,8 +34,8 @@ Antes de qualquer comando que altere algo, diga ao usuário, em poucas linhas, o
 export GH_TOKEN="${GH_TOKEN:-$(gh auth token --user DMBerlin)}"
 git status --short                                         # precisa estar vazio
 git fetch -q origin --tags
-git rev-list --left-right --count origin/main...main       # precisa ser "0 0"
-git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo "sem tags"
+git rev-list --left-right --count origin/main...main       # esperado "0 0" (ou "0 N" ao retomar preparo local)
+git tag --list 'v*' --sort=-v:refname | head -n 5
 node tools/changelog.mjs next                              # versão sugerida
 node tools/changelog.mjs compat                            # compatibilidade declarada
 node -p 'JSON.stringify(require("./module.json").compatibility)'     # core declarado
@@ -44,13 +45,15 @@ make check
 ```
 
 Bloqueios (pare e explique; não siga para a fase 3):
-- árvore suja ou `main` diferente de `origin/main` (commits sem push ou `main` desatualizada);
-- `Unreleased` vazio em `CHANGELOG.md`;
+- árvore suja (`git status --short` não vazio);
+- `origin/main` à frente da `main` local (`left > 0` — faça pull/rebase antes);
+- `main` à frente de `origin/main` com commits não relacionados à preparação da release (ao retomar uma preparação local ou após `chore: bump verified foundry compatibility`, confirme os commits via `git log origin/main..main --oneline`);
+- `Unreleased` vazio em `CHANGELOG.md` (exceto ao retomar apenas o push de uma tag já cortada localmente);
 - `make check` falhando;
 - um workflow `Release` ainda em execução.
 
 A regra do `next`:
-- sem nenhuma tag: usa a versão atual do `module.json` (primeira release);
+- sem nenhuma tag SemVer: usa a versão atual do `module.json` (primeira release);
 - `Removed` ou `BREAKING`: minor em `0.x`, major a partir de `1.0`;
 - `Added` ou `Changed`: minor;
 - só `Fixed` ou `Security`: patch.
@@ -76,17 +79,17 @@ Se o usuário pedir para atualizar a compatibilidade, edite o `module.json` e fa
 ```bash
 node tools/changelog.mjs release <x.y.z>     # CHANGELOG: Unreleased → "## v<x.y.z> - <data>" + linha de compatibilidade; module.json: version + download
 node tools/changelog.mjs notes <x.y.z>       # conferir as notas
-make package && rm -rf dist                  # valida download, manifest e geração do zip
+make package && rm -f dist/module.zip dist/module.json   # valida pacote sem remover dist/lorekeeper/
 make check
 git add CHANGELOG.md module.json
 git commit -m "chore(release): v<x.y.z>"
 git tag -s v<x.y.z> -m "v<x.y.z>"
-git log -1 --format='%G? %s' && git tag -v v<x.y.z> >/dev/null && echo "tag assinada OK"
+git log -1 --format='%G? %h %s' && git tag -v v<x.y.z> >/dev/null && echo "tag assinada OK"
 ```
 
 A tag precisa ser **anotada e assinada** (`-s`) e o commit deve seguir estritamente a skill `commit` (linha única, sem `--trailer`).
 
-Se o usuário escolheu só preparar, pare aqui: entregue a versão, as notas, o comando `git push --atomic origin main v<x.y.z>` e como desfazer antes do push (`git tag -d v<x.y.z> && git reset --hard HEAD~1`).
+Se o usuário escolheu só preparar, pare aqui: entregue a versão, o SHA do commit, as notas, o comando de publicação `git push --atomic origin main v<x.y.z>` e como desfazer **com segurança antes do push** (verificando que `HEAD` é `chore(release): v<x.y.z>`): `git tag -d v<x.y.z> && git reset --soft HEAD~1`.
 
 ## 5. Disparar e acompanhar o pipeline
 
@@ -94,27 +97,30 @@ Se o usuário escolheu só preparar, pare aqui: entregue a versão, as notas, o 
 git push --atomic origin main v<x.y.z>
 ```
 
-O `--atomic` envia a `main` e a tag juntas, ou nenhuma. A tag dispara o workflow **Release** (`.github/workflows/release.yml`), que:
-1. valida que a tag bate com o `module.json`, está na `main` e tem seção no `CHANGELOG.md`;
-2. roda `make check`;
-3. empacota `dist/module.zip` e `dist/module.json` (`tools/package.sh`);
-4. publica a GitHub Release como `latest`, com título `v<x.y.z> · Foundry VTT <verified>` e as notas do `CHANGELOG.md`;
-5. confere que `releases/latest/download/module.json` serve a nova versão e que o `download` responde.
+O `--atomic` envia a `main` e a tag juntas, ou nenhuma. A tag dispara o workflow **Release** (`.github/workflows/release.yml`), dividido em 3 jobs com menor privilégio:
+1. **`build` (`contents: read`):** valida SemVer estrito, tag anotada, `module.json`, ancestralidade em `origin/main` e seção no `CHANGELOG.md`; roda `make check` e `tools/package.sh`; sobe artifact.
+2. **`publish` (`contents: write`):** evita downgrade de `latest` via comparação SemVer, cria a GitHub Release (idempotente em reexecuções).
+3. **`verify` (`contents: read`):** baixa o `module.json` servido e o `module.zip` do `download` servido, valida integridade do ZIP e paridade byte a byte do `module.json` interno.
 
-Acompanhe até o fim:
+Acompanhe até o fim (aguardando o run aparecer com retry):
 
 ```bash
-run=$(gh run list -R DMBerlin/foundryvtt-module--lorekeeper --workflow release.yml --branch v<x.y.z> --limit 1 --json databaseId -q '.[0].databaseId')
-gh run watch "$run" -R DMBerlin/foundryvtt-module--lorekeeper --exit-status --interval 10 > /dev/null
+run=""
+for i in 1 2 3 4 5 6; do
+  run=$(gh run list -R DMBerlin/foundryvtt-module--lorekeeper --workflow release.yml --branch v<x.y.z> --limit 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || true)
+  [ -n "$run" ] && break
+  sleep 3
+done
+gh run watch "$run" -R DMBerlin/foundryvtt-module--lorekeeper --exit-status --interval 5 > /dev/null
 gh release view v<x.y.z> -R DMBerlin/foundryvtt-module--lorekeeper --json name,url,assets -q '"\(.name) · \([.assets[].name] | join(", ")) · \(.url)"'
 gh api repos/DMBerlin/foundryvtt-module--lorekeeper/releases/latest -q '"latest=\(.tag_name)"'
-curl -sL https://github.com/DMBerlin/foundryvtt-module--lorekeeper/releases/latest/download/module.json | node -p 'JSON.parse(require("fs").readFileSync(0)).version'
+curl -fsSL --max-time 20 https://github.com/DMBerlin/foundryvtt-module--lorekeeper/releases/latest/download/module.json | node -p 'JSON.parse(require("fs").readFileSync(0)).version'
 ```
 
 ### Se o pipeline falhar
 
 Leia o log (`gh run view "$run" --log-failed -R DMBerlin/foundryvtt-module--lorekeeper`) e classifique:
-- **falha transitória** (rede, runner): `gh run rerun "$run" --failed` e acompanhe de novo;
+- **falha transitória** (rede, runner, atraso de propagação no job `verify`): `gh run rerun "$run" --failed` — graças à separação em `build`/`publish`/`verify`, reexecutar falhas não recria a release;
 - **falha real** antes de publicar (validação, testes, empacotamento): a tag já é pública e não deve ser movida. Explique a causa ao usuário, corrija na `main` com um commit próprio e publique uma nova versão patch (`<x.y.z+1>`) rodando esta skill de novo. Se a GitHub Release chegou a ser criada incompleta, peça confirmação antes de apagá-la (`gh release delete v<x.y.z> --yes`), mantendo a tag.
 
 ## 6. Manifesto e Formulário do Foundry (Add Version)

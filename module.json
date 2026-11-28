@@ -49,8 +49,8 @@
   },
   "url": "https://github.com/DMBerlin/foundryvtt-module--lorekeeper",
   "bugs": "https://github.com/DMBerlin/foundryvtt-module--lorekeeper/issues",
-  "readme": "README.md",
-  "changelog": "CHANGELOG.md",
+  "readme": "https://github.com/DMBerlin/foundryvtt-module--lorekeeper/blob/main/README.md",
+  "changelog": "https://github.com/DMBerlin/foundryvtt-module--lorekeeper/blob/main/CHANGELOG.md",
   "manifest": "https://github.com/DMBerlin/foundryvtt-module--lorekeeper/releases/latest/download/module.json",
   "download": "https://github.com/DMBerlin/foundryvtt-module--lorekeeper/releases/download/v0.1.0/module.zip"
 }

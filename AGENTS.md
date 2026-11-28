@@ -86,7 +86,7 @@ Este repositório usa o padrão **Git `bare` + `worktrees`** em `t20-lorekeeper/
   - `make deploy` — valida (`make check`), gera o bundle limpo em `dist/lorekeeper/` + `dist/lorekeeper.zip` e cria/atualiza o symlink `~/Library/Application Support/FoundryVTT/Data/modules/lorekeeper -> <worktree>/dist/lorekeeper`.
   - `make link` — aponta o symlink direto para a raiz do worktree atual (`<worktree>`) para desenvolvimento com reload instantâneo (`F5` no navegador) sem regerar bundle.
   - `make unlink` — remove o symlink do Foundry local.
-- **Envio para VM / Foundry na Nuvem:** copie a pasta `dist/lorekeeper/` (ou extraia `dist/lorekeeper.zip`) para `<FOUNDRY_DATA>/Data/modules/lorekeeper` na instância remota.
+- **Envio para VM / Foundry na Nuvem:** copie a pasta `dist/lorekeeper/` para `<FOUNDRY_DATA>/Data/modules/lorekeeper` **ou** extraia `dist/lorekeeper.zip` (que já contém a pasta raiz `lorekeeper/`) dentro de `<FOUNDRY_DATA>/Data/modules/`. Para instalação via gerenciador nativo do Foundry, use o manifesto público `https://github.com/DMBerlin/foundryvtt-module--lorekeeper/releases/latest/download/module.json`.
 
 ### Validação Obrigatória
 Antes de encerrar qualquer tarefa ou fazer commit, execute e garanta **0 erros**:
