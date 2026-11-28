@@ -42,6 +42,7 @@ Não edite as seções de versão à mão.
 - ESC não fecha mais o Codex enquanto houver posicionamento de token/região ou planejamento de movimento em andamento; o núcleo cancela essas ações primeiro.
 - Acessibilidade: o foco do teclado é preservado ao trocar de aba/entrada e volta à lupa ao fechar a busca; o status dos objetivos é anunciado a leitores de tela.
 - Segredos nativos (Secret) podem ser revelados/ocultados pelo Mestre no Codex e no journal nativo, salvando em system.content; a remoção de segredos para jogadores usa o DOM e ignora atributos como data-class.
+- Revelações da mesma entrada são serializadas e a revisão da entrada nunca regride; editar uma entrada não reescreve mais lastRevealedAt.
 
 ### Security
 

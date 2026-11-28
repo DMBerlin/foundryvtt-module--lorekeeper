@@ -249,6 +249,19 @@ export function nextRevision(previous, now = Date.now()) {
 }
 
 /**
+ * Entry revision to commit for a block revealed with `candidate`, never moving
+ * backwards past `current` (another reveal may have committed in between).
+ * @param {number} candidate
+ * @param {number} current
+ * @returns {number}
+ */
+export function advanceRevision(candidate, current) {
+  const cand = Number(candidate) || 0;
+  const cur = Number(current) || 0;
+  return cand > cur ? cand : nextRevision(cur, cand);
+}
+
+/**
  * Resolve a document's effective default ownership level, following
  * `INHERIT` (-1) on embedded pages up to the parent entry.
  * @param {number|undefined} level

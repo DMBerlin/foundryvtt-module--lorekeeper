@@ -8,6 +8,7 @@ import {
   TABS
 } from "../constants.mjs";
 import {
+  advanceRevision,
   matchesSearch,
   nextRevision,
   normalizeEntryFlags,
@@ -271,7 +272,8 @@ export async function updateEntry(entryId, data) {
   if (!doc) return null;
   const current = doc.flags[MODULE_ID] ?? {};
   const merged = normalizeEntryFlags({ ...current, ...data, tab: current.tab }, current.tab);
-  merged.lastRevealedAt = current.lastRevealedAt ?? 0;
+  // Reveals own the revision; omitting it lets the flag merge keep the stored value.
+  delete merged.lastRevealedAt;
 
   return doc.update({
     name: String(data.name ?? doc.name).trim() || doc.name,
@@ -287,6 +289,25 @@ export async function deleteEntry(entryId) {
   if (!game.user?.isGM) throw new Error("Only GMs can delete Lorekeeper entries.");
   const doc = game.journal.get(entryId);
   if (doc) await doc.delete();
+}
+
+/** Pending reveal chain per entry, so revisions are computed after the previous reveal commits. */
+const entryLocks = new Map();
+
+/**
+ * Run reveal writes for one entry sequentially on this client.
+ * @template T
+ * @param {string} entryId
+ * @param {() => Promise<T>} task
+ * @returns {Promise<T>}
+ */
+function withEntryLock(entryId, task) {
+  const previous = entryLocks.get(entryId) ?? Promise.resolve();
+  const run = previous.catch(() => {}).then(task);
+  const tail = run.catch(() => {});
+  entryLocks.set(entryId, tail);
+  tail.then(() => { if (entryLocks.get(entryId) === tail) entryLocks.delete(entryId); });
+  return run;
 }
 
 /**
@@ -308,8 +329,12 @@ export async function toggleBlockSecret(page, secretBlock) {
  * @param {boolean} revealed
  * @param {{ silent?: boolean }} [opts]
  */
-export async function setEntryRevealed(entryId, revealed, { silent = false } = {}) {
+export async function setEntryRevealed(entryId, revealed, opts) {
   if (!game.user?.isGM) return;
+  return withEntryLock(entryId, () => revealEntry(entryId, revealed, opts));
+}
+
+async function revealEntry(entryId, revealed, { silent = false } = {}) {
   const doc = game.journal.get(entryId);
   if (!doc) return;
 
@@ -428,8 +453,12 @@ export async function deleteBlock(entryId, blockId) {
  * @param {boolean} revealed
  * @param {{ silent?: boolean }} [opts]
  */
-export async function setBlockRevealed(entryId, blockId, revealed, { silent = false } = {}) {
+export async function setBlockRevealed(entryId, blockId, revealed, opts) {
   if (!game.user?.isGM) return;
+  return withEntryLock(entryId, () => revealBlock(entryId, blockId, revealed, opts));
+}
+
+async function revealBlock(entryId, blockId, revealed, { silent = false } = {}) {
   const doc = game.journal.get(entryId);
   const page = doc?.pages.get(blockId);
   if (!page) return;
@@ -447,7 +476,9 @@ export async function setBlockRevealed(entryId, blockId, revealed, { silent = fa
   });
 
   if (isRevealedOwnership(doc)) {
-    await doc.update({ [`flags.${MODULE_ID}.lastRevealedAt`]: revision });
+    // Never move the entry revision backwards (e.g. another GM revealed meanwhile).
+    const entryRevision = advanceRevision(revision, doc.flags[MODULE_ID]?.lastRevealedAt);
+    await doc.update({ [`flags.${MODULE_ID}.lastRevealedAt`]: entryRevision });
     if (!silent) emitRevealNotification(entryId);
   }
 }

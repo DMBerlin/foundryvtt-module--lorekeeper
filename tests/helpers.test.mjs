@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  advanceRevision,
   groupEntriesForIndex,
   isEntryUnread,
   matchesSearch,
@@ -249,4 +250,10 @@ test("projectEntryView uses the injected secret stripper for player content only
   const stripSecrets = () => "<p>stripped</p>";
   assert.equal(projectEntryView(rawQuest(), { isGM: false, stripSecrets }).blocks[0].content, "<p>stripped</p>");
   assert.equal(projectEntryView(rawQuest(), { isGM: true, stripSecrets }).blocks[0].content, "<p>ok</p>");
+});
+
+test("advanceRevision never moves an entry revision backwards", () => {
+  assert.equal(advanceRevision(200, 100), 200);
+  assert.equal(advanceRevision(100, 101), 102);
+  assert.equal(advanceRevision(100, 100), 101);
 });
