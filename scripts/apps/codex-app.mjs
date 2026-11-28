@@ -28,6 +28,8 @@ import { applyTheme } from "../themes/registry.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const ART_PILLAR_TABS = new Set(["discoveries", "threats", "characters"]);
+/** `data-*` keys that, with `data-action`, identify a control across re-renders. */
+const FOCUS_KEYS = [["blockId", "block-id"], ["itemId", "item-id"], ["entryId", "entry-id"], ["tab", "tab"]];
 
 const ALL_PARTS = ["header", "sidebar", "detail"];
 const REFRESH_DEBOUNCE_MS = 50;
@@ -120,6 +122,10 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Open directly to a specific tab and entry. */
   async openEntry(tab, entryId) {
     if (TABS.includes(tab)) this.activeTab = tab;
+    // A direct jump must land on its target, so drop any filter that could hide it.
+    window.clearTimeout(this.#searchTimer);
+    this.searchQuery = "";
+    this.searchOpen = false;
     const visible = entryId ? getEntryById(entryId, { asPlayer: this.playerPreview }) : null;
     this.selectedEntryId = visible?.id ?? null;
     await this.render({ force: true });
@@ -141,6 +147,34 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       toggleBlockSecret(page, event.target)
         .catch(err => console.error(`${MODULE_ID} | Failed to toggle secret`, err));
     });
+  }
+
+  /**
+   * Core restores focus by `id` or `name`. Action buttons have neither, so also
+   * identify them by `data-action` plus their target id.
+   * @inheritDoc
+   */
+  _preSyncPartState(partId, newElement, priorElement, state) {
+    super._preSyncPartState(partId, newElement, priorElement, state);
+    const focus = priorElement.querySelector(":focus");
+    state.hadFocus = Boolean(focus);
+    if (state.focus || !focus?.dataset.action) return;
+    state.focus = `[data-action="${CSS.escape(focus.dataset.action)}"]`
+      + FOCUS_KEYS.filter(([key]) => focus.dataset[key])
+        .map(([key, attr]) => `[data-${attr}="${CSS.escape(focus.dataset[key])}"]`)
+        .join("");
+  }
+
+  /**
+   * When the focused control no longer exists (e.g. a moved or deleted block), keep
+   * keyboard focus inside the re-rendered part instead of dropping it to the body.
+   * @inheritDoc
+   */
+  _syncPartState(partId, newElement, priorElement, state) {
+    super._syncPartState(partId, newElement, priorElement, state);
+    if (!state.hadFocus || newElement.contains(document.activeElement)) return;
+    newElement.tabIndex = -1;
+    newElement.focus({ preventScroll: true });
   }
 
   _onRender(context, options) {
