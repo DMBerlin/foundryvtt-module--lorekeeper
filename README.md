@@ -1,22 +1,108 @@
 # Lorekeeper
 
+[![CI](https://github.com/DMBerlin/foundryvtt-module--lorekeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/DMBerlin/foundryvtt-module--lorekeeper/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/DMBerlin/foundryvtt-module--lorekeeper)](https://github.com/DMBerlin/foundryvtt-module--lorekeeper/releases/latest)
+![Foundry VTT v14](https://img.shields.io/badge/Foundry%20VTT-v14-orange)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 A **system-agnostic, fullscreen living campaign codex** for Foundry VTT v14+,
-inspired by *The Witcher 3*, *Ember* (Foundry Gaming), and *Simple Quest*.
+inspired by *The Witcher 3* and *Ember* (Foundry Gaming). The GM writes it, the
+whole table reads it, and knowledge is revealed one block at a time.
 
-## Features (v0.1 MVP)
-- **5 Dedicated Tabs:** `Journal`, `Quest Log`, `Discoveries`, `Threats`, and `Characters`.
-- **100% GM-Edited, Shared Table View:** Players read a clean, unified codex with per-player unread badges.
-- **Progressive Revelation (Zero-Spoiler):** Built natively on `JournalEntry` + `JournalEntryPage` (`lorekeeper.block` `TypeDataModel`) so locked narrative blocks are filtered server-side by Foundry `ownership`.
-- **Evolving Identity:** Unlocking later blocks can dynamically update an entry's name, subtitle, portrait, or status.
-- **Extensible Theme System:** World-level theme setting driven by CSS custom properties, launching with **`clay-ember`** (dark umber transitioning into clay red).
-- **Discovery Feedback:** Real-time socket toast + optional subtle discovery sound, with a GM Silent Mode toggle for batch prep.
+## Features
+- **Five tabs:** Journal, Quest Log, Discoveries, Threats and Characters.
+- **GM-edited, shared table view:** players read a clean codex with per-player unread badges.
+- **Progressive revelation:** each entry is a native `JournalEntry`; each narrative block is a `JournalEntryPage` of type `lorekeeper.block` whose visibility follows Foundry ownership.
+- **Evolving identity:** revealing a block can update an entry's name, subtitle, image or status.
+- **Discovery feedback:** a toast and an optional chime on reveal, plus a GM *Silent Mode* for batch prep.
+- **Player preview:** the GM can see the codex exactly as players do.
+- **Extensible themes:** CSS custom properties, a world-level theme setting and a registration hook.
+- **No dependencies:** works with any game system and needs no other module.
 
-## Architecture & Design Decisions
-See [docs/DESIGN_DECISIONS.md](docs/DESIGN_DECISIONS.md) for the full Brooks Design Decision Tree.
+## Installation
+In Foundry's **Install Module** dialog, paste this manifest URL:
 
-## Local Development (Foundry VTT v14)
-No build step is required (Vanilla ES Modules + CSS). Symlink this worktree directly into your Foundry `Data/modules/` directory as `lorekeeper`:
+```
+https://github.com/DMBerlin/foundryvtt-module--lorekeeper/releases/latest/download/module.json
+```
+
+Requires Foundry VTT **v14** (verified on build 14.370).
+
+## Usage
+- **Open:** press <kbd>Shift</kbd>+<kbd>C</kbd> anywhere, or use the book icon in the **Notes** scene controls (only shown while a scene is active).
+- **Close:** <kbd>Esc</kbd> or the close button. Both keybindings can be changed in *Configure Controls*.
+- **GM:** create entries with **New Entry**, add blocks with **Add Block**, and use the eye icons to reveal or hide entries, blocks, quest objectives and threat traits.
+- Entries live in a managed **Lorekeeper** folder in the Journal sidebar (hidden from players). Blocks can also be read and edited from Foundry's own journal sheet.
+
+### Settings
+| Setting | Scope | Description |
+| --- | --- | --- |
+| Language | World | Language for codex text for the whole table (`auto` follows each user's Foundry language). Foundry's own UI is unaffected. |
+| Theme | World | Visual theme of the codex. |
+| Display mode | Client | Fullscreen or overlay. |
+| Hide folder for GM | World | Also hides the managed folder from the GM's Journal sidebar. |
+| Discovery sound | Client | Plays a short chime when something is revealed. Follows Foundry's *Interface* volume. |
+
+## Visibility is not secrecy
+Lorekeeper hides locked entries, blocks, objectives and traits **from the interface** using
+Foundry's ownership levels. Foundry itself, however, sends every journal entry and page in
+the world to every connected client. A technically inclined player can read hidden content
+from the browser console. This applies to all Foundry journals, not only to Lorekeeper.
+
+If something must stay truly secret, keep it out of the world until you reveal it, for
+example in a GM-only compendium or in your own notes.
+
+## For developers
+
+### Public API
+```js
+const api = game.modules.get("lorekeeper").api;
+api.open();                         // open the codex
+api.toggle();                       // open or close
+api.openEntry("quests", entryId);   // jump to an entry
+await api.seedDemoData();           // GM only: create demo entries (pt-BR text)
+await api.clearDemoData();          // GM only: remove them
+api.themes;                         // theme registry, see below
+```
+
+### Themes
+Register themes during the `lorekeeper.registerThemes` hook, which fires during `init`:
+
+```js
+Hooks.once("lorekeeper.registerThemes", themes => {
+  themes.register({
+    id: "frost",
+    label: "My Frost Theme",          // plain text or an i18n key
+    variables: { "--lk-accent": "#9ad4ff", "--lk-bg-top": "#0b1420" }
+  });
+});
+```
+
+Only `--lk-*` variables are accepted; anything you don't override falls back to the default
+`clay-ember` tokens. For larger changes, ship CSS scoped to
+`.lorekeeper-app[data-theme="frost"]`. See [`styles/themes/clay-ember.css`](styles/themes/clay-ember.css)
+for every available token.
+
+### Data model
+| Concept | Foundry document | Where |
+| --- | --- | --- |
+| Entry | `JournalEntry` with `flags.lorekeeper.isCodexEntry` | metadata in `flags.lorekeeper` |
+| Block | `JournalEntryPage` of type `lorekeeper.block` | `system.content`, `system.inGameDate`, `system.revealedAt`, `system.overrides` |
+| Revealed | `ownership.default` (`NONE` or `OBSERVER`) | entry and page |
+| Unread | `user.flags.lorekeeper.lastRead[entryId]` | compared with `flags.lorekeeper.lastRevealedAt` |
+
+Architecture decisions are recorded in [docs/DESIGN_DECISIONS.md](docs/DESIGN_DECISIONS.md).
+
+### Local development
+No build step: vanilla ES modules and CSS.
 
 ```bash
-ln -s "$(pwd)" "<FOUNDRY_DATA>/Data/modules/lorekeeper"
+make check   # manifest, i18n keys, templates, syntax and unit tests
+make link    # symlink this checkout into your Foundry Data/modules/lorekeeper
+make help    # every available target
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+
+## License
+[MIT](LICENSE) © Daniel Berlin

@@ -20,6 +20,7 @@ Não edite as seções de versão à mão.
 - `make check` agora usa `tools/check.mjs` (Node) para validar arquivos declarados no manifesto, chaves i18n usadas em código e templates referenciados.
 - Campos de imagem usam o `<file-picker>` nativo do Foundry, e os editores compartilham uma base singleton que libera a janela se a renderização falhar.
 - Botão de cena usa apenas `onChange` no formato de controles do v14, e a versão no log vem do manifesto.
+- README reescrito (instalação, uso, configurações, API, temas e aviso de que visibilidade não é sigilo), com guias de contribuição, código de conduta, política de segurança e templates de issue/PR.
 
 ### Fixed
 

@@ -18,16 +18,19 @@ Este documento instrumentaliza qualquer agente ou modelo de IA (Gemini, Claude, 
 ## 2. Arquitetura Técnica (Foundry VTT v14+)
 
 - **Stack:** **Vanilla ES Modules (`.mjs`) + CSS puro** (zero bundler, zero build step).
-- **Persistência Nativa (Zero-Spoiler):**
+- **Persistência Nativa (Visibilidade, não Sigilo):**
   - **Pasta Raiz Gerenciada:** `Folder` (`type: "JournalEntry"`, flag `isRootFolder: true`) com 5 subpastas (uma por aba), ocultada automaticamente na sidebar nativa para jogadores (e opcionalmente para o GM via setting `hideFolderGm`).
   - **1 Entrada = 1 `JournalEntry`** (`flags.lorekeeper.isCodexEntry: true`), visibilidade global controlada por `ownership.default` (`0 = NONE`, `2 = OBSERVER`).
-  - **1 Bloco Evolutivo = 1 `JournalEntryPage` (`type: "lorekeeper.block"`):** validado por `LorekeeperBlockModel` (`scripts/data/block-model.mjs`, `foundry.abstract.TypeDataModel`). Blocos trancados (`ownership.default = 0`) são filtrados no servidor pelo Foundry e **nunca chegam ao cliente dos jogadores**.
+  - **1 Bloco Evolutivo = 1 `JournalEntryPage` (`type: "lorekeeper.block"`):** validado por `LorekeeperBlockModel` (`scripts/data/block-model.mjs`, `foundry.abstract.TypeDataModel`). Blocos trancados (`ownership.default = 0`) ficam ocultos **na interface**. Atenção: o Foundry envia todos os `JournalEntry` e páginas a todos os clientes, então ownership **não** é sigilo; toda remoção de dados GM-only para jogadores passa por `projectEntryView` (`scripts/data/helpers.mjs`) e é coberta por teste.
   - **Identidade Evolutiva (`resolveEffectiveIdentity` em `scripts/data/helpers.mjs`):** cabeçalho resolvido a partir da base + `overrides` apenas dos **blocos revelados** (evitando spoilers acidentais na narração do Mestre, com badge de aviso quando existem overrides futuros trancados).
-  - **Estado "Não Lido":** rastreado por jogador em `user.flags.lorekeeper.lastRead` comparando com `entry.flags.lorekeeper.lastRevealedAt`.
+  - **Estado "Não Lido":** `user.flags.lorekeeper.lastRead[entryId]` guarda a **revisão** (`lastRevealedAt`) vista pelo jogador; a revisão é gerada por `nextRevision` (monotônica) e marcada como lida só **depois** que o detalhe renderiza.
+  - **Socket:** payload contém apenas `entryId`; mensagens só são aceitas se o remetente for GM e a entrada é resolvida localmente.
 - **Interface (`ApplicationV2`):**
   - `LorekeeperApp` (`scripts/apps/codex-app.mjs`) usa `HandlebarsApplicationMixin(ApplicationV2)` com **3 `PARTS` independentes** (`header`, `sidebar`, `detail`).
   - **Grid Horizontal Invariante:** o layout mantém trilhas fixas nas 5 abas (`215px` índice agrupado | coluna de leitura | `320px` espaço do pilar de arte) para **zero salto horizontal** ao trocar entre abas com e sem pilar de arte.
-  - **Modais Singleton:** `LorekeeperEntryEditor` e `LorekeeperBlockEditor` devem sempre ser abertos via `openSingleton(...)` com guarda síncrona em `Map` interno para impedir janelas duplicadas.
+  - **Modais Singleton:** `LorekeeperEntryEditor` e `LorekeeperBlockEditor` estendem `LorekeeperEditorBase` (`scripts/apps/editor-base.mjs`) e devem ser abertos via `.open(...)`, que usa registro síncrono para impedir janelas duplicadas.
+  - **Sheet Nativa:** `LorekeeperBlockPageSheet` (`scripts/apps/block-page-sheet.mjs`) renderiza/edita páginas `lorekeeper.block` no journal nativo do Foundry.
+  - **Teclado:** `Shift+C` abre/fecha; `Esc` é uma keybinding (`closeCodex`, precedência `PRIORITY`) que só fecha o codex quando nenhuma janela/menu do core consumiria a tecla.
 - **Idioma & Localização (`scripts/i18n.mjs`):**
   - Todo texto visível em `.hbs` deve usar `{{lkLocalize "LOREKEEPER...."}}` e em `.mjs` usar `localize` / `format` / `hasKey` de `scripts/i18n.mjs`.
   - A configuração `language` (`scope: "world"`) permite ao GM definir o idioma para toda a mesa (`auto`, `pt-BR`, `en`).
@@ -43,12 +46,16 @@ Este documento instrumentaliza qualquer agente ou modelo de IA (Gemini, Claude, 
 ├── module.json                  # Manifesto Foundry v14+ e documentTypes.JournalEntryPage.block
 ├── CHANGELOG.md                 # Keep a Changelog + SemVer (gerenciado por tools/changelog.mjs)
 ├── Makefile                     # Validação, testes, package, bundle, symlink e deploy local
+├── LICENSE                      # MIT
+├── CONTRIBUTING.md              # Guia de contribuição (en)
+├── CODE_OF_CONDUCT.md / SECURITY.md
 ├── AGENTS.md                    # Este guia operacional
 ├── .github/
 │   ├── workflows/               # CI (push/PR) e Release (tag vX.Y.Z -> GitHub Release)
 │   └── skills/                  # Skills do repositório (commit, release)
 ├── tools/
 │   ├── changelog.mjs            # CLI para Unreleased, SemVer, release e notas
+│   ├── check.mjs                # Validação estática (manifesto, chaves i18n, templates)
 │   └── package.sh               # Empacota dist/module.zip e dist/module.json para Release
 ├── docs/DESIGN_DECISIONS.md     # Árvore de Decisão de Brooks (fonte da verdade arquitetural)
 ├── lang/                        # en.json e pt-BR.json (paridade obrigatória)
@@ -90,7 +97,7 @@ Este repositório usa o padrão **Git `bare` + `worktrees`** (`.bare/` + `.git` 
 
 ### Validação Obrigatória
 Antes de encerrar qualquer tarefa ou fazer commit, execute e garanta **0 erros**:
-- `make check` (ou `make test`) — valida `module.json`, paridade de chaves `en.json` ↔ `pt-BR.json`, sintaxe `node --check` em todos os `.mjs` e roda `node --test tests/*.test.mjs`.
+- `make check` (ou `make test`) — roda `tools/check.mjs` (manifesto e arquivos declarados, paridade `en.json` ↔ `pt-BR.json`, chaves i18n usadas em código/templates e templates referenciados), `node --check` em todos os `.mjs` e `node --test tests/*.test.mjs`.
 
 ---
 

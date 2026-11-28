@@ -4,7 +4,7 @@
 ---
 
 ## Conceptual Integrity & Hard Constraints
-- **Unifying Concept:** A fullscreen, living campaign codex shared by the party, 100% controlled by the GM, revealing world knowledge progressively with zero spoiler leakage and zero system lock-in.
+- **Unifying Concept:** A fullscreen, living campaign codex shared by the party, 100% controlled by the GM, revealing world knowledge progressively without interface spoilers and with zero system lock-in.
 - **Hard Constraints:**
   1. Foundry VTT v14+ (`ApplicationV2`, `TypeDataModel`).
   2. 100% system-agnostic.
@@ -24,9 +24,11 @@
 
 ### Trunk 2 — Data Model & Spoiler Security
 - **2.1 Metadata & Blocks:** Entry metadata stored in `JournalEntry.flags.lorekeeper`; progressive narrative blocks stored as typed `JournalEntryPage` documents (`lorekeeper.block` via `TypeDataModel`).
-- **2.2 Sub-item Isolation (MVP):** Narrative blocks use native server-side `page.ownership` isolation (`NONE` vs `OBSERVER`). Structured sub-items (quest objectives, threat traits) live in `tabData` filtered by `revealed` on the client in `v0.1`.
+- **2.2 Visibility, not Secrecy:** Entries and blocks use native `ownership.default` (`NONE` vs `OBSERVER`); sub-items (quest objectives, threat traits) use a `revealed` flag in `tabData`. Foundry sends every `JournalEntry` and page in the world to every client, so ownership is an **interface** boundary, not a confidentiality one. All player-facing stripping happens in the pure `projectEntryView` helper, covered by a no-leak test. *Rejected for now:* storing locked content in a GM-only compendium (true secrecy, but heavy migration and worse editing UX). Users are told plainly in the README.
 - **2.3 Evolving Identity in GM View:** Header resolves from the **latest revealed block** by default, plus a subtle GM badge when locked future blocks contain overrides (prevents accidental spoken spoilers while narrating).
 - **2.4 Native Journal Sidebar Folder:** Hidden from players by default; visible to GMs (with an optional GM setting to hide it).
+- **2.5 Unread Revisions:** `lastRead[entryId]` stores the entry revision the player saw (`lastRevealedAt`, produced by monotonic `nextRevision` on the GM client), never the player's clock. Marking as read happens after the detail renders so "new" markers stay visible for that viewing.
+- **2.6 Socket Trust:** reveal notifications carry only `entryId`; receivers ignore messages not sent by a GM and resolve the entry locally.
 
 ### Trunk 3 — UX & Interaction
 - **3.1 Fullscreen Geometry:** Both modes supported via `displayMode` setting; **`fullscreen` (`100vw × 100vh`) as default**, `overlay` (`94vw × 92vh`) as secondary option.
@@ -41,4 +43,5 @@
 ### Trunk 5 — Engineering, Foundry v14 & Themes
 - **5.1 Dev Stack:** Vanilla ES Modules (`.mjs`) + pure CSS (no bundler, instant Foundry reload via symlink).
 - **5.2 Rendering:** `HandlebarsApplicationMixin(ApplicationV2)` with 3 granular `PARTS` (`header`, `sidebar`, `detail`).
-- **5.3 Theme Scope:** Strictly GM-controlled (`scope: "world"`), ensuring unified campaign art direction.
+- **5.3 Theme Scope:** Strictly GM-controlled (`scope: "world"`), ensuring unified campaign art direction. `clay-ember` also provides the base tokens, so third-party themes only override what they change; registered `variables` are restricted to `--lk-*`.
+- **5.4 Native Integration:** Blocks get a native `JournalEntryPageHandlebarsSheet`; image fields use `<file-picker>`; ESC is a core keybinding; the chime uses `game.audio.interface` (respecting interface volume); z-index derives from core CSS variables.
