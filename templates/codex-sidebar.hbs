@@ -1,8 +1,8 @@
-<aside class="lk-sidebar">
+<nav class="lk-sidebar" aria-label="{{lkLocalize 'LOREKEEPER.Labels.Index'}}">
   <div class="lk-index-scroll">
     {{#if hasEntries}}
       {{#each groups}}
-        <section class="lk-index-group">
+        <section class="lk-index-group" aria-label="{{label}}">
           <div class="lk-index-group-head">
             <span class="lk-index-group-title">{{label}}</span>
             <span class="lk-index-group-count">({{count}})</span>
@@ -10,16 +10,18 @@
 
           <ul class="lk-index-list">
             {{#each items}}
-              <li
-                class="lk-index-item {{#if selected}}is-selected{{/if}} {{#unless revealed}}is-hidden{{/unless}}"
-                data-action="selectEntry"
-                data-entry-id="{{id}}"
-              >
-                <span class="lk-index-label">
-                  {{#if unread}}<span class="lk-unread-dot"></span>{{/if}}
-                  {{#unless revealed}}<i class="fa-solid fa-lock lk-lock-icon"></i>{{/unless}}
+              <li class="lk-index-item {{#if selected}}is-selected{{/if}} {{#unless revealed}}is-hidden{{/unless}}">
+                <button
+                  type="button"
+                  class="lk-index-select lk-index-label"
+                  data-action="selectEntry"
+                  data-entry-id="{{id}}"
+                  {{#if selected}}aria-current="true"{{/if}}
+                >
+                  {{#if unread}}<span class="lk-unread-dot" aria-hidden="true"></span><span class="lk-sr-only">{{lkLocalize "LOREKEEPER.Labels.Unread"}}</span>{{/if}}
+                  {{#unless revealed}}<i class="fa-solid fa-lock lk-lock-icon" aria-hidden="true"></i><span class="lk-sr-only">{{lkLocalize "LOREKEEPER.Labels.Hidden"}}</span>{{/unless}}
                   <span class="lk-index-name">{{effectiveName}}</span>
-                </span>
+                </button>
 
                 <span class="lk-index-right">
                   {{#if ../../isGM}}
@@ -29,18 +31,19 @@
                         class="lk-ghost-btn"
                         data-action="toggleRevealEntry"
                         data-entry-id="{{id}}"
-                        title="{{#if revealed}}{{lkLocalize 'LOREKEEPER.Actions.Hide'}}{{else}}{{lkLocalize 'LOREKEEPER.Actions.Reveal'}}{{/if}}"
+                        aria-label="{{#if revealed}}{{lkLocalize 'LOREKEEPER.Actions.Hide'}}{{else}}{{lkLocalize 'LOREKEEPER.Actions.Reveal'}}{{/if}}" data-tooltip
+                        aria-pressed="{{revealed}}"
                       >
-                        <i class="fa-solid {{#if revealed}}fa-eye{{else}}fa-eye-slash{{/if}}"></i>
+                        <i class="fa-solid {{#if revealed}}fa-eye{{else}}fa-eye-slash{{/if}}" aria-hidden="true"></i>
                       </button>
                       {{#unless isFirst}}
-                        <button type="button" class="lk-ghost-btn" data-action="moveEntryUp" data-entry-id="{{id}}">
-                          <i class="fa-solid fa-chevron-up"></i>
+                        <button type="button" class="lk-ghost-btn" data-action="moveEntryUp" data-entry-id="{{id}}" aria-label="{{lkLocalize 'LOREKEEPER.Actions.MoveUp'}}" data-tooltip>
+                          <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
                         </button>
                       {{/unless}}
                       {{#unless isLast}}
-                        <button type="button" class="lk-ghost-btn" data-action="moveEntryDown" data-entry-id="{{id}}">
-                          <i class="fa-solid fa-chevron-down"></i>
+                        <button type="button" class="lk-ghost-btn" data-action="moveEntryDown" data-entry-id="{{id}}" aria-label="{{lkLocalize 'LOREKEEPER.Actions.MoveDown'}}" data-tooltip>
+                          <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
                         </button>
                       {{/unless}}
                     </span>
@@ -58,4 +61,4 @@
       <div class="lk-index-empty">{{lkLocalize "LOREKEEPER.Empty.NoEntries"}}</div>
     {{/if}}
   </div>
-</aside>
+</nav>

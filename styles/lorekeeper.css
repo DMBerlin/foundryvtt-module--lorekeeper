@@ -2,7 +2,8 @@
 
 #lorekeeper-codex.lorekeeper-app {
   position: fixed;
-  z-index: 90;
+  /* Above the canvas UI, below every framed window (editors, dialogs, sheets). */
+  z-index: calc(var(--z-index-window, 100) - 10);
   display: grid;
   grid-template-rows: 132px 1fr;
   grid-template-columns:
@@ -301,6 +302,29 @@
   align-items: center;
   gap: 0.35rem;
   min-width: 0;
+}
+
+/* Entry name is a real button for keyboard and screen readers, styled as plain text. */
+.lorekeeper-app button.lk-index-select {
+  flex: 1 1 auto;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.lk-index-item:focus-within .lk-index-gm-actions {
+  opacity: 1;
 }
 
 .lk-index-name {
@@ -875,18 +899,7 @@
   font-family: inherit;
 }
 
-.lk-file-input {
-  display: flex;
-  align-items: stretch;
-  gap: 0.35rem;
-}
-
-.lk-file-input input {
-  flex: 1;
-  min-width: 0;
-}
-
-.lk-file-input .lk-btn {
+.lk-btn {
   flex: 0 0 auto;
   height: var(--input-height, 2rem);
   min-height: var(--input-height, 2rem);
@@ -948,6 +961,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.lk-subitems-title {
+  font-weight: 600;
+}
+
+.lk-field-hint {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  font-style: italic;
+  color: var(--lk-text-dim);
 }
 
 .lk-subitem-row {
@@ -1053,7 +1077,7 @@
   position: fixed;
   right: 1.75rem;
   bottom: 1.75rem;
-  z-index: 120;
+  z-index: var(--z-index-notification, 99999);
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -1084,4 +1108,40 @@
 .lorekeeper-toast.is-fading {
   opacity: 0;
   transform: translateY(8px);
+}
+
+/* Accessibility */
+.lk-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.lorekeeper-app :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--lk-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lorekeeper-app *,
+  .lorekeeper-app *::before,
+  .lorekeeper-app *::after,
+  .lorekeeper-toast {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Native journal sheet for lorekeeper.block pages */
+.lorekeeper-block-page .lk-block-page-date {
+  font-style: italic;
+  opacity: 0.75;
 }

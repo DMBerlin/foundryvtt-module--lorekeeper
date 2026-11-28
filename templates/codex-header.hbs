@@ -2,7 +2,7 @@
   <div class="lk-corner-left">
     {{#if isGM}}
       <button type="button" class="lk-corner-btn is-gold" data-action="newEntry">
-        <i class="fa-solid fa-plus"></i>
+        <i class="fa-solid fa-plus" aria-hidden="true"></i>
         <span>{{lkLocalize "LOREKEEPER.Actions.NewEntry"}}</span>
       </button>
 
@@ -10,9 +10,10 @@
         type="button"
         class="lk-corner-btn {{#if silentMode}}is-gold{{/if}}"
         data-action="toggleSilentMode"
-        title="{{lkLocalize 'LOREKEEPER.Actions.SilentMode'}}"
+        aria-label="{{lkLocalize 'LOREKEEPER.Actions.SilentMode'}}" data-tooltip
+        aria-pressed="{{silentMode}}"
       >
-        <i class="fa-solid {{#if silentMode}}fa-bell-slash{{else}}fa-bell{{/if}}"></i>
+        <i class="fa-solid {{#if silentMode}}fa-bell-slash{{else}}fa-bell{{/if}}" aria-hidden="true"></i>
       </button>
     {{/if}}
 
@@ -21,10 +22,10 @@
         type="button"
         class="lk-corner-btn {{#if playerPreview}}is-gold is-preview-active{{/if}}"
         data-action="togglePlayerPreview"
-        title="{{lkLocalize 'LOREKEEPER.Actions.PlayerPreview'}}"
+        aria-label="{{lkLocalize 'LOREKEEPER.Actions.PlayerPreview'}}" data-tooltip
         aria-pressed="{{playerPreview}}"
       >
-        <i class="fa-solid {{#if playerPreview}}fa-user-check{{else}}fa-user{{/if}}"></i>
+        <i class="fa-solid {{#if playerPreview}}fa-user-check{{else}}fa-user{{/if}}" aria-hidden="true"></i>
         {{#if playerPreview}}
           <span>{{lkLocalize "LOREKEEPER.Labels.PlayerPreviewActive"}}</span>
         {{/if}}
@@ -35,9 +36,10 @@
       type="button"
       class="lk-corner-btn {{#if searchOpen}}is-gold{{/if}}"
       data-action="toggleSearch"
-      title="{{lkLocalize 'LOREKEEPER.Actions.SearchPlaceholder'}}"
+      aria-label="{{lkLocalize 'LOREKEEPER.Actions.Search'}}" data-tooltip
+      aria-expanded="{{searchOpen}}"
     >
-      <i class="fa-solid fa-magnifying-glass"></i>
+      <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
     </button>
 
     {{#if searchOpen}}
@@ -47,25 +49,25 @@
         class="lk-corner-search"
         value="{{searchQuery}}"
         placeholder="{{lkLocalize 'LOREKEEPER.Actions.SearchPlaceholder'}}"
+        aria-label="{{lkLocalize 'LOREKEEPER.Actions.Search'}}"
         autocomplete="off"
       />
     {{/if}}
   </div>
 
-  <nav class="lk-icon-nav" role="tablist">
+  <nav class="lk-icon-nav" aria-label="{{lkLocalize 'LOREKEEPER.Labels.Sections'}}">
     {{#each tabs}}
       <button
         type="button"
         class="lk-icon-tab {{#if active}}is-active{{/if}}"
         data-action="selectTab"
         data-tab="{{id}}"
-        role="tab"
-        aria-selected="{{active}}"
-        title="{{label}}"
+        {{#if active}}aria-current="page"{{/if}}
+        aria-label="{{label}}{{#if unreadCount}} ({{unreadCount}}){{/if}}" data-tooltip="{{label}}"
       >
         <i class="{{icon}}"></i>
         {{#if unreadCount}}
-          <span class="lk-tab-dot" title="{{unreadCount}}"></span>
+          <span class="lk-tab-dot" aria-hidden="true"></span>
         {{/if}}
       </button>
     {{/each}}
@@ -76,9 +78,8 @@
       type="button"
       class="lk-exit-btn"
       data-action="closeCodex"
-      title="{{lkLocalize 'LOREKEEPER.Actions.Close'}}"
     >
-      <i class="fa-regular fa-circle-xmark"></i>
+      <i class="fa-regular fa-circle-xmark" aria-hidden="true"></i>
       <span>{{lkLocalize "LOREKEEPER.Actions.Close"}}</span>
     </button>
   </div>

@@ -32,6 +32,8 @@ Não edite as seções de versão à mão.
 - Editores de entrada e bloco preservam campos não salvos ao adicionar/remover objetivos ou traços, e não apagam mais overrides de imagem.
 - Esc agora é uma keybinding configurável que fecha o codex sem abrir o menu principal do Foundry junto, e na busca apenas limpa/fecha o campo.
 - Renderizações disparadas por hooks e o badge do botão de cena são agrupados (debounce), e o conteúdo dos blocos é enriquecido relativo à página (links relativos e segredos nativos).
+- Acessibilidade: itens do índice são botões reais, botões só com ícone têm `aria-label`/tooltip, foco visível e suporte a `prefers-reduced-motion`.
+- Camadas (z-index) do codex e do toast derivam das variáveis CSS do Foundry, mantendo janelas e notificações por cima.
 
 ### Security
 
