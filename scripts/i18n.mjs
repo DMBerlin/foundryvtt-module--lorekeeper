@@ -1,7 +1,11 @@
 import { LANGUAGE_MODES, MODULE_ID, SETTINGS } from "./constants.mjs";
 
+/**
+ * The world `language` setting overrides only Lorekeeper strings, so the whole table
+ * reads the codex in the GM's chosen language while Foundry's own UI keeps each
+ * user's client language.
+ */
 let overrideDict = null;
-let overrideLang = LANGUAGE_MODES.AUTO;
 
 function lookup(dict, key) {
   if (!dict || !key) return undefined;
@@ -13,7 +17,6 @@ function lookup(dict, key) {
  */
 export async function syncWorldLanguage() {
   const mode = game.settings?.get(MODULE_ID, SETTINGS.LANGUAGE) || LANGUAGE_MODES.AUTO;
-  overrideLang = mode;
 
   if (mode === LANGUAGE_MODES.AUTO) {
     overrideDict = null;
@@ -69,8 +72,4 @@ export function format(key, data = {}) {
 export function hasKey(key) {
   if (overrideDict && typeof lookup(overrideDict, key) === "string") return true;
   return Boolean(game.i18n?.has?.(key));
-}
-
-export function getActiveLanguageMode() {
-  return overrideLang;
 }
