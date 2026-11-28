@@ -1,0 +1,73 @@
+# Publica a GitHub Release apontada pelo manifesto do Foundry
+# (releases/latest/download/module.json). O push de uma tag vX.Y.Z dispara o workflow;
+# a skill release usa `git push --atomic origin main vX.Y.Z`.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate tag
+        run: |
+          version=$(node -p 'require("./module.json").version')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match module.json version $version"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME is not on main"
+            exit 1
+          fi
+          grep -q "^## $GITHUB_REF_NAME - " CHANGELOG.md || { echo "::error::CHANGELOG.md has no $GITHUB_REF_NAME section"; exit 1; }
+
+      - name: Check
+        run: make check
+
+      - name: Package
+        run: |
+          bash tools/package.sh
+          node tools/changelog.mjs notes "${GITHUB_REF_NAME#v}" > dist/notes.md
+          fvtt=$(node -p 'require("./module.json").compatibility.verified')
+          echo "RELEASE_TITLE=$GITHUB_REF_NAME · Foundry VTT $fvtt" >> "$GITHUB_ENV"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/module.json dist/module.zip \
+            --verify-tag --latest --title "$RELEASE_TITLE" --notes-file dist/notes.md
+
+      - name: Verify manifest
+        run: |
+          repo="https://github.com/$GITHUB_REPOSITORY"
+          for attempt in 1 2 3 4 5 6; do
+            served=$(curl -fsSL "$repo/releases/latest/download/module.json" | node -p 'JSON.parse(require("fs").readFileSync(0)).version' || true)
+            [ "v$served" = "$GITHUB_REF_NAME" ] && break
+            sleep 10
+          done
+          if [ "v$served" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::latest manifest serves '$served', expected ${GITHUB_REF_NAME#v}"
+            exit 1
+          fi
+          download=$(node -p 'require("./module.json").download')
+          curl -fsIL -o /dev/null "$download" || { echo "::error::download URL not reachable: $download"; exit 1; }
+          echo "Manifest serves $GITHUB_REF_NAME; download OK"

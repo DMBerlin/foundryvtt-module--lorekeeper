@@ -1,0 +1,15 @@
+# Changelog
+
+Mudanças relevantes do módulo **Lorekeeper**. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/). Cada entrada ocupa uma linha, em português. Cada versão começa com a compatibilidade declarada no `module.json` (Foundry VTT) no momento da release.
+
+<!--
+Não edite as seções de versão à mão.
+- Novas entradas: `node tools/changelog.mjs add <Added|Changed|Fixed|Security|Removed> "<entrada>"`
+- Nova versão: `node tools/changelog.mjs release <x.y.z>` (feito pela skill release).
+-->
+
+## Unreleased
+
+### Added
+
+- Codex Vivo de Campanha em tela cheia para Foundry VTT v14+, 100% agnóstico a sistema, com 5 abas estruturadas (Diário, Missões, Descobertas, Ameaças e Personagens), revelação progressiva zero-spoiler por blocos (`TypeDataModel`), modo de prévia de jogador para o Mestre, tema padrão `clay-ember` extensível e localização completa em `pt-BR` e `en`.

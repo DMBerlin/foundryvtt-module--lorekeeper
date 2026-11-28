@@ -41,8 +41,15 @@ Este documento instrumentaliza qualquer agente ou modelo de IA (Gemini, Claude, 
 
 ```text
 ├── module.json                  # Manifesto Foundry v14+ e documentTypes.JournalEntryPage.block
-├── Makefile                     # Validação, testes, bundle, symlink e deploy local
+├── CHANGELOG.md                 # Keep a Changelog + SemVer (gerenciado por tools/changelog.mjs)
+├── Makefile                     # Validação, testes, package, bundle, symlink e deploy local
 ├── AGENTS.md                    # Este guia operacional
+├── .github/
+│   ├── workflows/               # CI (push/PR) e Release (tag vX.Y.Z -> GitHub Release)
+│   └── skills/                  # Skills do repositório (commit, release)
+├── tools/
+│   ├── changelog.mjs            # CLI para Unreleased, SemVer, release e notas
+│   └── package.sh               # Empacota dist/module.zip e dist/module.json para Release
 ├── docs/DESIGN_DECISIONS.md     # Árvore de Decisão de Brooks (fonte da verdade arquitetural)
 ├── lang/                        # en.json e pt-BR.json (paridade obrigatória)
 ├── scripts/
@@ -94,3 +101,6 @@ Todo agente deve consultar e respeitar as skills registradas em `.github/skills/
 1. **`commit`** ([`.github/skills/commit/SKILL.md`](.github/skills/commit/SKILL.md)):
    - **Gatilho:** Sempre que for realizar um commit no repositório.
    - **Regras:** Commits atômicos, padrão *Conventional Commits*, mensagem em **linha única** e **estritamente sem `--trailer`** (proibido `Co-authored-by`, `Signed-off-by`, etc.).
+2. **`release`** ([`.github/skills/release/SKILL.md`](.github/skills/release/SKILL.md)):
+   - **Gatilho:** Quando o usuário pedir release, nova versão, tag ou publicação do manifesto público no GitHub.
+   - **Regras:** Corta versão SemVer em `CHANGELOG.md` e `module.json` (`tools/changelog.mjs`), valida com `make package` e `make check`, cria tag assinada `vX.Y.Z`, envia via `git push --atomic origin main vX.Y.Z` e acompanha o workflow `.github/workflows/release.yml` até `releases/latest/download/module.json` servir a nova versão.

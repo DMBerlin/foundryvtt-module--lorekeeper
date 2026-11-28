@@ -12,7 +12,7 @@ BUNDLE_ZIP     := $(DIST_DIR)/$(FOUNDRY_MODULE).zip
 
 .DEFAULT_GOAL := help
 
-.PHONY: help check test bundle deploy link unlink start-foundry clean
+.PHONY: help check test bundle package deploy link unlink start-foundry clean
 
 help: ## Mostra esta ajuda
 	@echo "Lorekeeper — Foundry VTT v14+ Module"
@@ -31,15 +31,18 @@ check: ## Valida module.json, paridade i18n, sintaxe JS e testes unitários
 		pt=flat(json.load(open("lang/pt-BR.json"))); \
 		assert en==pt, f"i18n mismatch: en-pt={en-pt}, pt-en={pt-en}"; \
 		print(f"i18n OK ({len(en)} chaves)")'
-	@for f in scripts/*.mjs scripts/*/*.mjs tests/*.mjs; do node --check "$$f" || exit 1; done
+	@for f in scripts/*.mjs scripts/*/*.mjs tools/*.mjs tests/*.mjs; do node --check "$$f" || exit 1; done
 	@node --test tests/*.test.mjs
 
 test: check ## Alias para check
 
+package: check ## Gera dist/module.zip e dist/module.json validados para GitHub Release
+	@bash tools/package.sh
+
 bundle: check ## Gera o bundle limpo em dist/lorekeeper/ e dist/lorekeeper.zip
 	@rm -rf "$(BUNDLE_DIR)" "$(BUNDLE_ZIP)"
 	@mkdir -p "$(BUNDLE_DIR)"
-	@cp -R module.json README.md assets lang scripts styles templates "$(BUNDLE_DIR)/"
+	@cp -R module.json README.md CHANGELOG.md assets lang scripts styles templates "$(BUNDLE_DIR)/"
 	@cp module.json "$(DIST_DIR)/module.json"
 	@cd "$(DIST_DIR)" && zip -rq "$(FOUNDRY_MODULE).zip" "$(FOUNDRY_MODULE)"
 	@echo "Bundle pronto: $(BUNDLE_DIR) e $(BUNDLE_ZIP)"
