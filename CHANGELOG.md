@@ -43,11 +43,12 @@ Não edite as seções de versão à mão.
 - Acessibilidade: o foco do teclado é preservado ao trocar de aba/entrada e volta à lupa ao fechar a busca; o status dos objetivos é anunciado a leitores de tela.
 - Segredos nativos (Secret) podem ser revelados/ocultados pelo Mestre no Codex e no journal nativo, salvando em system.content; a remoção de segredos para jogadores usa o DOM e ignora atributos como data-class.
 - Alterações de uma mesma entrada feitas pelo mesmo cliente de Mestre (revelações, segredos, objetivos, traços, edições) são serializadas e não se sobrescrevem; a revisão calculada nesse cliente não regride, e editar uma entrada não reescreve mais lastRevealedAt.
-- Revelar um bloco sempre avança a revisão da entrada, inclusive em entradas ocultas por padrão, para que jogadores com permissão individual possam marcá-lo como lido.
-- Fechar a busca pelo botão cancela uma consulta pendente, sem deixar filtro invisível ativo.
-- Jogadores e a prévia de jogador do Mestre não veem mais o botão de revelar/ocultar segredos nativos no Codex.
 - openEntry limpa a busca ativa para sempre exibir a entrada alvo, e o foco do teclado é mantido ao alternar objetivos e traços.
 - No modo overlay, ESC deixa o núcleo soltar objetos controlados no canvas antes de fechar o Codex.
+- Revelar um bloco sempre avança a revisão da entrada, inclusive em entradas ocultas por padrão, para que jogadores com permissão individual possam marcá-lo como lido.
+- Jogadores e a prévia de jogador do Mestre não veem mais o botão de revelar/ocultar segredos nativos no Codex.
+- No modo tela cheia, o foco vai para o Codex ao abrir, a área de trabalho coberta fica fora da navegação por teclado (inert) e o foco volta ao elemento anterior ao fechar.
+- Fechar a busca pelo botão cancela uma consulta pendente, sem deixar filtro invisível ativo.
 
 ### Security
 

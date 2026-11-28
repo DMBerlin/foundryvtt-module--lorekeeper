@@ -28,6 +28,9 @@ import { applyTheme } from "../themes/registry.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const ART_PILLAR_TABS = new Set(["discoveries", "threats", "characters"]);
+/** Workspace regions covered by the fullscreen codex; windows and notifications stay usable. */
+const COVERED_REGIONS = ["interface", "hud", "board", "camera-views", "pause"];
+
 /** `data-*` keys that, with `data-action`, identify a control across re-renders. */
 const FOCUS_KEYS = [["blockId", "block-id"], ["itemId", "item-id"], ["entryId", "entry-id"], ["tab", "tab"]];
 
@@ -101,6 +104,10 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   playerPreview = false;
 
   #searchTimer = null;
+  /** Element focused before the codex opened, restored on close. */
+  #opener = null;
+  /** Workspace regions this app made inert while fullscreen. */
+  #inertRegions = [];
   #hasArtPillar = false;
   #gmSelectedEntryId = null;
   /** Entry revision shown in the detail pane, marked read once rendered: `{ entryId, revision }`. */
@@ -137,6 +144,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
+    const active = document.activeElement;
+    this.#opener = active && active !== document.body ? active : null;
     // Native secret reveal buttons dispatch "change"; persist them to the block's system.content.
     this.element.addEventListener("change", event => {
       if (!foundry.utils.isElementInstanceOf(event.target, foundry.applications.elements.HTMLSecretBlockElement)) return;
@@ -159,6 +168,26 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#searchTimer = null;
     this.searchQuery = "";
     this.searchOpen = false;
+  }
+
+  /**
+   * Fullscreen covers the whole workspace, so keep keyboard navigation out of it.
+   * Overlay mode stays non-modal.
+   * @param {boolean} covering
+   */
+  #setWorkspaceCovered(covering) {
+    if (!covering) {
+      for (const el of this.#inertRegions) el.inert = false;
+      this.#inertRegions = [];
+      return;
+    }
+    if (this.#inertRegions.length) return;
+    for (const id of COVERED_REGIONS) {
+      const el = document.getElementById(id);
+      if (!el || el.inert) continue;
+      el.inert = true;
+      this.#inertRegions.push(el);
+    }
   }
 
   /**
@@ -196,6 +225,11 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.element.dataset.displayMode = displayMode;
     this.element.dataset.hasArt = String(this.#hasArtPillar);
     this.element.dataset.playerPreview = String(this.playerPreview && Boolean(game.user?.isGM));
+    this.#setWorkspaceCovered(displayMode === DISPLAY_MODES.FULLSCREEN);
+    if (options.isFirstRender && displayMode === DISPLAY_MODES.FULLSCREEN
+      && !this.element.contains(document.activeElement)) {
+      this.element.querySelector(`#lorekeeper-codex-tab-${this.activeTab}`)?.focus();
+    }
     // Core hides reveal buttons on read-only sheets; do the same for players and the preview.
     const revealable = this.#canEditContent;
     this.element.querySelectorAll("secret-block").forEach(block => block.revealable = revealable);
@@ -249,6 +283,10 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#clearSearch();
     this.#pendingRead = null;
     this.#refreshQueued = false;
+    this.#setWorkspaceCovered(false);
+    const opener = this.#opener;
+    this.#opener = null;
+    if (opener?.isConnected && !opener.inert) opener.focus({ preventScroll: true });
     super._onClose(options);
   }
 
