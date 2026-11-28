@@ -53,13 +53,21 @@ function hasDismissableWindow() {
 }
 
 /**
- * Whether a canvas placement or movement-planning workflow is in progress. These are
- * the cases core's layer dismiss step cancels (see TokenLayer#_onDismissKey); checked
- * without side effects so ESC keeps cancelling them while the codex is open.
+ * Whether core's layer dismiss step would consume ESC: a token/region placement or
+ * movement plan in progress, or (for GMs) controlled placeables on the active layer
+ * (see TokenLayer#_onDismissKey, PlaceablesLayer#_onDismissKey). Checked without side
+ * effects. Only relevant in overlay mode: in fullscreen the codex covers the canvas.
  */
-function hasCanvasInteraction() {
-  if (!canvas?.ready) return false;
+function hasCanvasDismissal() {
+  if (!canvas?.ready || game.view !== "game") return false;
+  const mode = game.settings.get(MODULE_ID, SETTINGS.DISPLAY_MODE);
+  if (mode !== DISPLAY_MODES.OVERLAY) return false;
+  const layer = canvas.activeLayer;
+  const controlsObjects = game.user.isGM
+    && layer instanceof foundry.canvas.layers.PlaceablesLayer
+    && layer.controlled.length > 0;
   return Boolean(
+    controlsObjects ||
     canvas.tokens?._placementContext ||
     canvas.tokens?._movementPlanningContext ||
     canvas.regions?._placementContext
@@ -69,14 +77,14 @@ function hasCanvasInteraction() {
 /**
  * ESC closes the codex, but only when the core dismiss handler would otherwise
  * fall through to opening the main menu (no drag, menu, context menu, tour, window
- * or canvas placement in progress).
+ * or, in overlay mode, canvas object/placement to dismiss).
  * @param {KeyboardEventContext} context
  */
 function onDismissCodex(context) {
   if (!appInstance?.rendered) return false;
   if ((context?.event?.view ?? window) !== window) return false;
   if (canvas?.currentMouseManager || ui.menu?.rendered || ui.context?.element) return false;
-  if (foundry.nue?.Tour?.tourInProgress || hasDismissableWindow() || hasCanvasInteraction()) return false;
+  if (foundry.nue?.Tour?.tourInProgress || hasDismissableWindow() || hasCanvasDismissal()) return false;
   appInstance.close();
   return true;
 }

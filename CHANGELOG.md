@@ -44,6 +44,7 @@ Não edite as seções de versão à mão.
 - Segredos nativos (Secret) podem ser revelados/ocultados pelo Mestre no Codex e no journal nativo, salvando em system.content; a remoção de segredos para jogadores usa o DOM e ignora atributos como data-class.
 - Revelações da mesma entrada são serializadas e a revisão da entrada nunca regride; editar uma entrada não reescreve mais lastRevealedAt.
 - openEntry limpa a busca ativa para sempre exibir a entrada alvo, e o foco do teclado é mantido ao alternar objetivos e traços.
+- No modo overlay, ESC deixa o núcleo soltar objetos controlados no canvas antes de fechar o Codex.
 
 ### Security
 
