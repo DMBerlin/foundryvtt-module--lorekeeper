@@ -25,6 +25,7 @@ Não edite as seções de versão à mão.
 - Permissões de páginas com `INHERIT` passam a seguir o nível da entrada; jogadores não recebem mais prep tags, objetivos/traços ocultos ou overrides de blocos trancados na view.
 - `seedDemoData({ replace: true })` cria os novos dados antes de apagar os antigos e marca a origem com a flag `demo`.
 - O som de descoberta usa o contexto de áudio de interface do Foundry e respeita o volume de interface.
+- Temas registrados só com `variables` herdam os tokens do `clay-ember`; variáveis fora de `--lk-*` são ignoradas e temas desconhecidos caem no padrão.
 
 ### Security
 

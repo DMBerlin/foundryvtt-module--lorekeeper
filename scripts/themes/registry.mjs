@@ -1,6 +1,16 @@
-import { DEFAULT_THEME_ID } from "../constants.mjs";
+import { DEFAULT_THEME_ID, MODULE_ID, SETTINGS } from "../constants.mjs";
+
+const VARIABLE_PATTERN = /^--lk-[a-z0-9-]+$/;
+
+/**
+ * @typedef {object} LorekeeperTheme
+ * @property {string} id                              Unique theme ID, used in `data-theme`.
+ * @property {string} label                           Localization key or plain label for the settings menu.
+ * @property {Record<string, string>|null} variables  Optional `--lk-*` CSS custom properties applied inline.
+ */
 
 class ThemeRegistry {
+  /** @type {Map<string, LorekeeperTheme>} */
   #themes = new Map();
 
   constructor() {
@@ -11,18 +21,38 @@ class ThemeRegistry {
   }
 
   /**
-   * Register a theme definition.
-   * @param {{ id: string, label: string, variables?: Record<string, string> }} theme
+   * Register a theme. Themes can be styled with CSS scoped to
+   * `.lorekeeper-app[data-theme="<id>"]`, with `variables`, or both.
+   * Must be called during the `lorekeeper.registerThemes` hook (fired in `init`)
+   * for the theme to appear in the settings menu.
+   * @param {{ id: string, label?: string, variables?: Record<string, string> }} theme
    */
   register(theme) {
-    if (!theme?.id) throw new Error("Lorekeeper theme registration requires an `id`.");
+    if (typeof theme?.id !== "string" || !theme.id.trim()) {
+      throw new Error("Lorekeeper theme registration requires a string `id`.");
+    }
+    let variables = null;
+    if (theme.variables) {
+      variables = {};
+      for (const [key, value] of Object.entries(theme.variables)) {
+        if (!VARIABLE_PATTERN.test(key)) {
+          console.warn(`${MODULE_ID} | Theme "${theme.id}" ignored variable "${key}" (must match --lk-*).`);
+          continue;
+        }
+        variables[key] = String(value);
+      }
+    }
     this.#themes.set(theme.id, {
       id: theme.id,
       label: theme.label ?? theme.id,
-      variables: theme.variables ?? null
+      variables
     });
   }
 
+  /**
+   * @param {string} id
+   * @returns {LorekeeperTheme}
+   */
   get(id) {
     return this.#themes.get(id) ?? this.#themes.get(DEFAULT_THEME_ID);
   }
@@ -37,3 +67,18 @@ class ThemeRegistry {
 }
 
 export const themeRegistry = new ThemeRegistry();
+
+/**
+ * Apply the active world theme to a Lorekeeper application element.
+ * @param {HTMLElement} element
+ */
+export function applyTheme(element) {
+  if (!element) return;
+  const theme = themeRegistry.get(game.settings.get(MODULE_ID, SETTINGS.THEME));
+  element.dataset.theme = theme.id;
+  const previous = element.dataset.lkThemeVars ? element.dataset.lkThemeVars.split(",") : [];
+  for (const key of previous) element.style.removeProperty(key);
+  const keys = Object.keys(theme.variables ?? {});
+  for (const key of keys) element.style.setProperty(key, theme.variables[key]);
+  element.dataset.lkThemeVars = keys.join(",");
+}

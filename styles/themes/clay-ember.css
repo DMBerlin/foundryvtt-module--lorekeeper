@@ -1,5 +1,7 @@
 /* Lorekeeper Default Theme: Clay & Ember (Ember + The Witcher 3 inspired) */
 
+/* Also the base token set: other themes only need to override what they change. */
+.lorekeeper-app,
 .lorekeeper-app[data-theme="clay-ember"] {
   --lk-bg-top: #140e0c;
   --lk-bg-mid: #1d1211;
