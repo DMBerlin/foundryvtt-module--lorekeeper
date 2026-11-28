@@ -18,6 +18,17 @@ Não edite as seções de versão à mão.
 
 - `make check` agora usa `tools/check.mjs` (Node) para validar arquivos declarados no manifesto, chaves i18n usadas em código e templates referenciados.
 
+### Fixed
+
+- Estado "não lido" passa a comparar revisões do Mestre (`lastRevealedAt` monotônico) em vez do relógio do jogador, e só é marcado depois que a entrada é exibida.
+- Flags de entrada e sub-itens (objetivos, traços) são validados contra os enums de cada aba, com IDs estáveis e sem duplicatas.
+- Permissões de páginas com `INHERIT` passam a seguir o nível da entrada; jogadores não recebem mais prep tags, objetivos/traços ocultos ou overrides de blocos trancados na view.
+- `seedDemoData({ replace: true })` cria os novos dados antes de apagar os antigos e marca a origem com a flag `demo`.
+
+### Removed
+
+- Campo sem uso `isHandout` das Descobertas.
+
 ## v0.1.0 - 2026-11-28
 
 **Compatibilidade:** Foundry VTT (mínimo 14, verificado 14.370)

@@ -6,20 +6,44 @@ import {
   TABS
 } from "../constants.mjs";
 import {
-  isEntryUnread,
   matchesSearch,
+  nextRevision,
   normalizeEntryFlags,
-  resolveEffectiveIdentity,
+  normalizeSubItems,
+  projectEntryView,
+  resolveDefaultOwnership,
   sortBlocks,
   sortEntries
 } from "./helpers.mjs";
 import { emitRevealNotification } from "../socket.mjs";
 import { localize } from "../i18n.mjs";
 
-const OWNERSHIP = () => globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS ?? { NONE: 0, OBSERVER: 2 };
+const OWNERSHIP = () => CONST.DOCUMENT_OWNERSHIP_LEVELS;
+
+/**
+ * Effective default ownership of an entry or page (pages may INHERIT from their entry).
+ * This is what the GM toggles with "reveal" / "hide".
+ * @param {JournalEntry|JournalEntryPage} doc
+ */
+function defaultLevel(doc) {
+  const parent = doc?.parent?.ownership?.default;
+  return resolveDefaultOwnership(doc?.ownership?.default, parent);
+}
 
 function isRevealedOwnership(doc) {
-  return Number(doc?.ownership?.default ?? 0) >= OWNERSHIP().OBSERVER;
+  return defaultLevel(doc) >= OWNERSHIP().OBSERVER;
+}
+
+/**
+ * Whether the current viewer may see a document in the codex.
+ * Real users go through Foundry's own permission check (including per-user grants);
+ * the GM player preview simulates a player with only the default level.
+ * @param {JournalEntry|JournalEntryPage} doc
+ * @param {boolean} asPlayer
+ */
+function canView(doc, asPlayer) {
+  if (asPlayer) return isRevealedOwnership(doc);
+  return doc.testUserPermission(game.user, "OBSERVER");
 }
 
 /**
@@ -83,126 +107,56 @@ export function isCodexJournal(doc) {
 }
 
 /**
- * Convert a JournalEntryPage (`lorekeeper.block`) into a plain view model.
- * @param {JournalEntryPage} page
- * @param {number} userLastReadAt
- */
-function toBlockView(page, userLastReadAt) {
-  const sys = page.system ?? {};
-  const revealed = isRevealedOwnership(page);
-  const revealedAt = Number(sys.revealedAt ?? 0) || 0;
-  return {
-    id: page.id,
-    name: page.name,
-    sort: Number(page.sort ?? 0),
-    revealed,
-    isNew: revealed && revealedAt > userLastReadAt,
-    inGameDate: String(sys.inGameDate ?? ""),
-    revealedAt,
-    content: String(sys.content ?? ""),
-    overrides: {
-      name: String(sys.overrides?.name ?? ""),
-      subtitle: String(sys.overrides?.subtitle ?? ""),
-      image: String(sys.overrides?.image ?? ""),
-      status: String(sys.overrides?.status ?? "")
-    }
-  };
-}
-
-/**
- * Convert a Lorekeeper JournalEntry into an enriched view model.
+ * Convert a Lorekeeper JournalEntry into the view model for the current viewer.
  * @param {JournalEntry} doc
- * @param {{ isGM: boolean, userLastRead: Record<string, number> }} ctx
+ * @param {{ isGM: boolean, asPlayer: boolean, userLastRead: Record<string, number> }} ctx
  */
-export function toEntryView(doc, { isGM, userLastRead }) {
-  const rawFlags = doc.flags?.[MODULE_ID] ?? {};
-  const flags = normalizeEntryFlags(rawFlags, rawFlags.tab);
-  const revealed = isRevealedOwnership(doc);
-  const readAt = Number(userLastRead?.[doc.id] ?? 0);
+function toEntryView(doc, { isGM, asPlayer, userLastRead }) {
+  const pages = doc.pages.contents
+    .filter(p => p.type === BLOCK_PAGE_TYPE)
+    .map(p => ({
+      id: p.id,
+      name: p.name,
+      sort: p.sort,
+      revealed: isRevealedOwnership(p),
+      visible: canView(p, asPlayer),
+      system: p.system
+    }));
 
-  const rawPages = [...doc.pages.values()].filter(p => p.type === BLOCK_PAGE_TYPE);
-  const blocks = sortBlocks(
-    rawPages
-      .filter(p => isGM || isRevealedOwnership(p))
-      .map(p => toBlockView(p, readAt))
-  );
-
-  const identity = resolveEffectiveIdentity({ name: doc.name, flags }, blocks);
-
-  // Client-side filter for structured sub-items (Branch 2.2)
-  const tabData = foundry.utils.deepClone(flags.tabData);
-  if (!isGM && flags.tab === "quests") {
-    tabData.objectives = (tabData.objectives ?? []).filter(o => o.revealed);
-  }
-  if (!isGM && flags.tab === "threats") {
-    tabData.traits = (tabData.traits ?? []).filter(t => t.revealed);
-  }
-
-  const unread = revealed && isEntryUnread(flags.lastRevealedAt, userLastRead, doc.id);
-
-  return {
+  return projectEntryView({
     id: doc.id,
     uuid: doc.uuid,
     name: doc.name,
-    sort: Number(doc.sort ?? 0),
-    revealed,
-    unread,
-    flags: { ...flags, prepTags: isGM ? flags.prepTags : [], tabData },
-    effectiveName: identity.name,
-    effectiveSubtitle: identity.subtitle,
-    effectiveImage: identity.image,
-    effectiveStatus: identity.status,
-    hasFutureOverrides: isGM && identity.hasFutureOverrides,
-    blocks
+    sort: doc.sort,
+    revealed: isRevealedOwnership(doc),
+    visible: canView(doc, asPlayer),
+    flags: doc.flags?.[MODULE_ID] ?? {},
+    pages
+  }, { isGM, readRevision: Number(userLastRead?.[doc.id] ?? 0) });
+}
+
+function viewerContext(asPlayer) {
+  const preview = Boolean(asPlayer && game.user?.isGM);
+  return {
+    isGM: !preview && Boolean(game.user?.isGM),
+    asPlayer: preview,
+    userLastRead: game.user?.getFlag(MODULE_ID, "lastRead") ?? {}
   };
 }
 
 /**
  * Fetch all visible Lorekeeper entries for the current user.
- * @param {{ tab?: string, search?: string, filter?: string, prepTag?: string, asPlayer?: boolean }} [opts]
+ * @param {{ tab?: string, search?: string, asPlayer?: boolean }} [opts]
  */
-export function getEntries({ tab, search = "", filter = "all", prepTag = "", asPlayer = false } = {}) {
-  const isGM = !asPlayer && Boolean(game.user?.isGM);
-  const userLastRead = game.user?.getFlag(MODULE_ID, "lastRead") ?? {};
+export function getEntries({ tab, search = "", asPlayer = false } = {}) {
+  const ctx = viewerContext(asPlayer);
+  let views = game.journal
+    .filter(doc => isCodexJournal(doc)
+      && (ctx.isGM || canView(doc, ctx.asPlayer))
+      && (!tab || doc.flags[MODULE_ID].tab === tab))
+    .map(doc => toEntryView(doc, ctx));
 
-  const docs = game.journal.filter(doc => {
-    if (!isCodexJournal(doc)) return false;
-    if (!isGM && !isRevealedOwnership(doc)) return false;
-    if (tab && doc.flags[MODULE_ID].tab !== tab) return false;
-    return true;
-  });
-
-  let views = docs.map(doc => toEntryView(doc, { isGM, userLastRead }));
-
-  if (prepTag && isGM) {
-    const tagLower = prepTag.toLowerCase();
-    views = views.filter(v => (v.flags.prepTags ?? []).some(t => t.toLowerCase() === tagLower));
-  }
-
-  if (filter && filter !== "all") {
-    views = views.filter(v => {
-      switch (v.flags.tab) {
-        case "quests":
-          if (filter === "main" || filter === "side") {
-            return v.flags.tabData.questStatus === "active" && v.flags.tabData.priority === filter;
-          }
-          return v.flags.tabData.questStatus === filter;
-        case "discoveries":
-          return v.flags.tabData.subCategory === filter;
-        case "threats":
-          return v.flags.tabData.threatType === filter || v.effectiveStatus === filter;
-        case "characters":
-          return v.effectiveStatus === filter;
-        default:
-          return true;
-      }
-    });
-  }
-
-  if (search) {
-    views = views.filter(v => matchesSearch(v, search));
-  }
-
+  if (search) views = views.filter(v => matchesSearch(v, search));
   return tab ? sortEntries(views, tab) : views;
 }
 
@@ -215,25 +169,9 @@ export function getEntryById(entryId, { asPlayer = false } = {}) {
   if (!entryId) return null;
   const doc = game.journal.get(entryId);
   if (!doc || !isCodexJournal(doc)) return null;
-  const isGM = !asPlayer && Boolean(game.user?.isGM);
-  if (!isGM && !isRevealedOwnership(doc)) return null;
-  const userLastRead = game.user?.getFlag(MODULE_ID, "lastRead") ?? {};
-  return toEntryView(doc, { isGM, userLastRead });
-}
-
-/**
- * Collect all unique GM prepTags across all Lorekeeper entries.
- * @returns {string[]}
- */
-export function getAllPrepTags() {
-  const set = new Set();
-  for (const doc of game.journal) {
-    if (!isCodexJournal(doc)) continue;
-    for (const tag of doc.flags[MODULE_ID]?.prepTags ?? []) {
-      set.add(tag);
-    }
-  }
-  return [...set].sort((a, b) => a.localeCompare(b));
+  const ctx = viewerContext(asPlayer);
+  if (!ctx.isGM && !canView(doc, ctx.asPlayer)) return null;
+  return toEntryView(doc, ctx);
 }
 
 /**
@@ -253,14 +191,19 @@ export function getUnreadCounts({ asPlayer = false } = {}) {
 }
 
 /**
- * Mark an entry as read for the current user.
+ * Mark an entry as read for the current user by storing the revision they saw.
+ * No-op when the user already saw this revision, so it is safe to call on every display.
  * @param {string} entryId
+ * @returns {Promise<boolean>} Whether a write happened.
  */
 export async function markEntryRead(entryId) {
-  if (!entryId || !game.user) return;
-  const current = foundry.utils.deepClone(game.user.getFlag(MODULE_ID, "lastRead") ?? {});
-  current[entryId] = Date.now();
-  await game.user.setFlag(MODULE_ID, "lastRead", current);
+  const doc = entryId ? game.journal.get(entryId) : null;
+  if (!doc || !game.user) return false;
+  const revision = Number(doc.flags?.[MODULE_ID]?.lastRevealedAt ?? 0) || 0;
+  const seen = Number(game.user.getFlag(MODULE_ID, "lastRead")?.[entryId] ?? 0);
+  if (revision <= 0 || seen >= revision) return false;
+  await game.user.update({ [`flags.${MODULE_ID}.lastRead.${entryId}`]: revision });
+  return true;
 }
 
 /**
@@ -329,23 +272,15 @@ export async function setEntryRevealed(entryId, revealed, { silent = false } = {
   const doc = game.journal.get(entryId);
   if (!doc) return;
 
-  const now = Date.now();
   const updateData = {
     "ownership.default": revealed ? OWNERSHIP().OBSERVER : OWNERSHIP().NONE
   };
   if (revealed) {
-    updateData[`flags.${MODULE_ID}.lastRevealedAt`] = now;
+    updateData[`flags.${MODULE_ID}.lastRevealedAt`] = nextRevision(doc.flags[MODULE_ID]?.lastRevealedAt);
   }
   await doc.update(updateData);
 
-  if (revealed && !silent) {
-    const view = getEntryById(entryId);
-    emitRevealNotification({
-      entryId,
-      tab: view?.flags.tab ?? doc.flags[MODULE_ID]?.tab ?? "journal",
-      name: view?.effectiveName ?? doc.name
-    });
-  }
+  if (revealed && !silent) emitRevealNotification(entryId);
 }
 
 /**
@@ -458,22 +393,21 @@ export async function setBlockRevealed(entryId, blockId, revealed, { silent = fa
   const page = doc?.pages.get(blockId);
   if (!page) return;
 
-  const now = Date.now();
+  if (!revealed) {
+    await page.update({ "ownership.default": OWNERSHIP().NONE });
+    return;
+  }
+
+  // Reveal the page first so players already hold the block when the entry revision bumps.
+  const revision = nextRevision(doc.flags[MODULE_ID]?.lastRevealedAt);
   await page.update({
-    "ownership.default": revealed ? OWNERSHIP().OBSERVER : OWNERSHIP().NONE,
-    "system.revealedAt": revealed ? now : page.system.revealedAt
+    "ownership.default": OWNERSHIP().OBSERVER,
+    "system.revealedAt": revision
   });
 
-  if (revealed && isRevealedOwnership(doc)) {
-    await doc.update({ [`flags.${MODULE_ID}.lastRevealedAt`]: now });
-    if (!silent) {
-      const view = getEntryById(entryId);
-      emitRevealNotification({
-        entryId,
-        tab: view?.flags.tab ?? doc.flags[MODULE_ID]?.tab ?? "journal",
-        name: view?.effectiveName ?? doc.name
-      });
-    }
+  if (isRevealedOwnership(doc)) {
+    await doc.update({ [`flags.${MODULE_ID}.lastRevealedAt`]: revision });
+    if (!silent) emitRevealNotification(entryId);
   }
 }
 
@@ -509,7 +443,7 @@ export async function cycleQuestObjective(entryId, objectiveId) {
   if (!game.user?.isGM) return;
   const doc = game.journal.get(entryId);
   if (!doc) return;
-  const objectives = foundry.utils.deepClone(doc.flags[MODULE_ID]?.tabData?.objectives ?? []);
+  const objectives = normalizeSubItems(doc.flags[MODULE_ID]?.tabData?.objectives, "objectives");
   const item = objectives.find(o => o.id === objectiveId);
   if (!item) return;
   const nextIdx = (OBJECTIVE_STATUSES.indexOf(item.status) + 1) % OBJECTIVE_STATUSES.length;
@@ -527,7 +461,8 @@ export async function toggleSubItemRevealed(entryId, listKey, itemId) {
   if (!game.user?.isGM) return;
   const doc = game.journal.get(entryId);
   if (!doc) return;
-  const list = foundry.utils.deepClone(doc.flags[MODULE_ID]?.tabData?.[listKey] ?? []);
+  if (listKey !== "objectives" && listKey !== "traits") return;
+  const list = normalizeSubItems(doc.flags[MODULE_ID]?.tabData?.[listKey], listKey);
   const item = list.find(i => i.id === itemId);
   if (!item) return;
   item.revealed = !item.revealed;

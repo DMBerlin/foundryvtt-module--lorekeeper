@@ -2,10 +2,10 @@ import { BLOCK_PAGE_TYPE, MODULE_ID } from "../constants.mjs";
 import { normalizeEntryFlags } from "./helpers.mjs";
 import { ensureFolders, isCodexJournal } from "./repository.mjs";
 
-const DEMO_TAG = "lk-demo-seed";
+/** Legacy marker: demo entries created before the `demo` provenance flag used this prep tag. */
+const LEGACY_DEMO_TAG = "lk-demo-seed";
 let seedingInProgress = false;
 
-const OWNERSHIP = () => globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS ?? { NONE: 0, OBSERVER: 2 };
 
 const LONG_PARAGRAPHS = [
   "<p>As muralhas de arenito avermelhado ainda guardavam o calor do dia quando a caravana atravessou o arco sul. Lanternas de óleo balançavam sob o vento seco, lançando sombras compridas sobre mercadores apressados e guardas de semblante fechado.</p><p>Entre os sussurros no pátio da estalagem, um detalhe se repetia em quase todas as mesas: os poços da cidade alta haviam secado na mesma noite em que o cometa rubro riscou o horizonte.</p>",
@@ -45,7 +45,6 @@ function buildDemoPlan() {
           : "Registros da jornada do grupo pelas rotas do deserto e pelas intrigas da capital.",
         encounterNote: `Registrado no ${act} — Marco ${i}.`,
         tags: ["cronica", `ato-${Math.floor((i - 1) / 6) + 1}`],
-        prepTags: [DEMO_TAG],
         tabData: {
           act,
           chapter: `Capítulo ${Math.ceil(i / 2)}`,
@@ -88,7 +87,6 @@ function buildDemoPlan() {
         imageMode: "banner",
         status: questStatus,
         tags: ["missao", priority],
-        prepTags: [DEMO_TAG],
         tabData: {
           priority,
           questStatus,
@@ -133,7 +131,6 @@ function buildDemoPlan() {
         imageMode: "portrait",
         status: i === 12 ? "missing" : "alive",
         tags: ["npc", affiliation.toLowerCase()],
-        prepTags: [DEMO_TAG],
         tabData: {
           disposition: i % 3 === 0 ? "ally" : i % 3 === 1 ? "wary" : "neutral",
           affiliation,
@@ -166,8 +163,7 @@ function buildDemoPlan() {
         image: "icons/svg/aura.svg",
         imageMode: "medallion",
         tags: ["descoberta", discCats[(i - 1) % discCats.length]],
-        prepTags: [DEMO_TAG],
-        tabData: { subCategory: discCats[(i - 1) % discCats.length], isHandout: i % 2 === 0 }
+        tabData: { subCategory: discCats[(i - 1) % discCats.length] }
       },
       blocks: i === 1
         ? LONG_PARAGRAPHS.slice(0, 5).map((content, idx) => ({
@@ -196,7 +192,6 @@ function buildDemoPlan() {
         imageMode: "portrait",
         status: i <= 10 ? "active" : "defeated",
         tags: ["ameaca", threatTypes[(i - 1) % threatTypes.length]],
-        prepTags: [DEMO_TAG],
         tabData: {
           threatType: threatTypes[(i - 1) % threatTypes.length],
           threatStatus: i <= 10 ? "active" : "defeated",
@@ -221,10 +216,13 @@ function buildDemoPlan() {
   return plan;
 }
 
+function isDemoDoc(doc) {
+  const flags = doc.flags?.[MODULE_ID] ?? {};
+  return flags.demo === true || (flags.prepTags ?? []).includes(LEGACY_DEMO_TAG);
+}
+
 function getDemoDocs() {
-  return game.journal.filter(
-    doc => isCodexJournal(doc) && (doc.flags?.[MODULE_ID]?.prepTags ?? []).includes(DEMO_TAG)
-  );
+  return game.journal.filter(doc => isCodexJournal(doc) && isDemoDoc(doc));
 }
 
 /**
@@ -239,21 +237,19 @@ export async function seedDemoData({ replace = false } = {}) {
   seedingInProgress = true;
   try {
     const existing = getDemoDocs();
-    if (existing.length > 0) {
-      if (!replace) {
-        console.warn(`${MODULE_ID} | Demo data already exists (${existing.length} entries). Call seedDemoData({ replace: true }) or clearDemoData().`);
-        return 0;
-      }
-      await JournalEntry.deleteDocuments(existing.map(d => d.id));
+    if (existing.length > 0 && !replace) {
+      console.warn(`${MODULE_ID} | Demo data already exists (${existing.length} entries). Call seedDemoData({ replace: true }) or clearDemoData().`);
+      return 0;
     }
 
     const { tabs } = await ensureFolders();
     const now = Date.now();
-    const own = OWNERSHIP();
+    const own = CONST.DOCUMENT_OWNERSHIP_LEVELS;
 
     const docsData = buildDemoPlan().map(item => {
       const flags = normalizeEntryFlags({ ...item.data, tab: item.tab }, item.tab);
       if (item.revealed) flags.lastRevealedAt = now;
+      flags.demo = true;
 
       return {
         name: item.data.name,
@@ -276,7 +272,9 @@ export async function seedDemoData({ replace = false } = {}) {
       };
     });
 
+    // Create before deleting so a failed replace never leaves the world without demo data.
     const created = await JournalEntry.createDocuments(docsData);
+    if (existing.length) await JournalEntry.deleteDocuments(existing.map(d => d.id));
     console.info(`${MODULE_ID} | Seeded ${created.length} demo entries.`);
     return created.length;
   } finally {

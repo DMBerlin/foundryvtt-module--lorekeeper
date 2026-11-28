@@ -1,5 +1,6 @@
 import {
   CHARACTER_DISPOSITIONS,
+  OBJECTIVE_STATUSES,
   CHARACTER_STATUSES,
   DISCOVERY_CATEGORIES,
   IMAGE_MODES,
@@ -49,7 +50,7 @@ export function defaultTabData(tab) {
         objectives: []
       };
     case "discoveries":
-      return { subCategory: DISCOVERY_CATEGORIES[0], isHandout: false };
+      return { subCategory: DISCOVERY_CATEGORIES[0] };
     case "threats":
       return {
         threatType: THREAT_TYPES[0],
@@ -67,6 +68,97 @@ export function defaultTabData(tab) {
   }
 }
 
+const pick = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback);
+const text = value => String(value ?? "").trim();
+
+/**
+ * Normalize quest objectives or threat traits into a clean, deduplicated list.
+ * Items without visible text are dropped. Missing or duplicate ids are replaced
+ * deterministically, so reads and writes of the same data agree on every id.
+ * @param {unknown} list
+ * @param {"objectives"|"traits"} kind
+ * @returns {Array<object>}
+ */
+export function normalizeSubItems(list, kind) {
+  if (!Array.isArray(list)) return [];
+  const prefix = kind === "objectives" ? "obj" : "trait";
+  const items = [];
+  for (const raw of list) {
+    if (!raw || typeof raw !== "object") continue;
+    const revealed = raw.revealed !== false;
+    if (kind === "objectives") {
+      const body = text(raw.text);
+      if (!body) continue;
+      items.push({ id: text(raw.id), text: body, status: pick(raw.status, OBJECTIVE_STATUSES, OBJECTIVE_STATUSES[0]), revealed });
+    } else {
+      const label = text(raw.label);
+      const body = text(raw.text);
+      if (!label && !body) continue;
+      items.push({ id: text(raw.id), label, text: body, revealed });
+    }
+  }
+
+  const used = new Set();
+  const needsId = [];
+  for (const item of items) {
+    if (item.id && !used.has(item.id)) used.add(item.id);
+    else needsId.push(item);
+  }
+  let n = 0;
+  for (const item of needsId) {
+    do n += 1; while (used.has(`${prefix}-${n}`));
+    item.id = `${prefix}-${n}`;
+    used.add(item.id);
+  }
+  return items;
+}
+
+/**
+ * Validate tab-specific data against the allowed enums for that tab.
+ * Unknown keys are dropped so stale or malformed flags cannot leak into views.
+ * @param {string} tab
+ * @param {object} raw
+ * @returns {object}
+ */
+export function normalizeTabData(tab, raw = {}) {
+  const base = defaultTabData(tab);
+  const src = raw && typeof raw === "object" ? raw : {};
+  switch (tab) {
+    case "journal": {
+      const session = Math.trunc(Number(src.sessionNumber));
+      return {
+        act: text(src.act),
+        chapter: text(src.chapter),
+        sessionNumber: Number.isFinite(session) && session > 0 ? session : base.sessionNumber,
+        inGameDate: text(src.inGameDate)
+      };
+    }
+    case "quests":
+      return {
+        priority: pick(src.priority, QUEST_PRIORITIES, base.priority),
+        questStatus: pick(src.questStatus, QUEST_STATUSES, base.questStatus),
+        giverName: text(src.giverName),
+        objectives: normalizeSubItems(src.objectives, "objectives")
+      };
+    case "discoveries":
+      return { subCategory: pick(src.subCategory, DISCOVERY_CATEGORIES, base.subCategory) };
+    case "threats":
+      return {
+        threatType: pick(src.threatType, THREAT_TYPES, base.threatType),
+        threatStatus: pick(src.threatStatus, THREAT_STATUSES, base.threatStatus),
+        traits: normalizeSubItems(src.traits, "traits")
+      };
+    case "characters":
+      return {
+        disposition: pick(src.disposition, CHARACTER_DISPOSITIONS, base.disposition),
+        affiliation: text(src.affiliation),
+        location: text(src.location)
+      };
+    default:
+      return base;
+  }
+}
+
 /**
  * Normalize entry flags with safe defaults.
  * @param {object} raw
@@ -78,35 +170,54 @@ export function normalizeEntryFlags(raw = {}, fallbackTab = "journal") {
   const imageMode = IMAGE_MODES.includes(raw.imageMode)
     ? raw.imageMode
     : (tab === "characters" || tab === "threats" ? "portrait" : "banner");
-  const defaultStatus = tab === "characters"
-    ? CHARACTER_STATUSES[0]
-    : tab === "threats"
-      ? THREAT_STATUSES[0]
-      : tab === "quests"
-        ? QUEST_STATUSES[0]
-        : "";
+  const tabData = normalizeTabData(tab, raw.tabData);
 
-  const baseTabData = defaultTabData(tab);
-  const mergedTabData = { ...baseTabData, ...(raw.tabData ?? {}) };
-  if (tab === "quests" && !Array.isArray(mergedTabData.objectives)) mergedTabData.objectives = [];
-  if (tab === "threats" && !Array.isArray(mergedTabData.traits)) mergedTabData.traits = [];
+  let status;
+  if (tab === "quests") status = tabData.questStatus;
+  else if (tab === "threats") status = tabData.threatStatus;
+  else if (tab === "characters") status = pick(raw.status, CHARACTER_STATUSES, CHARACTER_STATUSES[0]);
+  else status = text(raw.status);
 
   return {
     schemaVersion: 1,
     isCodexEntry: true,
     tab,
-    status: String(raw.status ?? defaultStatus),
-    subtitle: String(raw.subtitle ?? ""),
-    firstImpression: String(raw.firstImpression ?? ""),
-    encounterNote: String(raw.encounterNote ?? ""),
-    image: String(raw.image ?? ""),
-    imageCredit: String(raw.imageCredit ?? ""),
+    status,
+    subtitle: text(raw.subtitle),
+    firstImpression: text(raw.firstImpression),
+    encounterNote: text(raw.encounterNote),
+    image: text(raw.image),
+    imageCredit: text(raw.imageCredit),
     imageMode,
     tags: parseTagList(raw.tags ?? []),
     prepTags: parseTagList(raw.prepTags ?? []),
     lastRevealedAt: Number(raw.lastRevealedAt ?? 0) || 0,
-    tabData: mergedTabData
+    tabData
   };
+}
+
+/**
+ * Produce the next monotonic reveal revision for an entry.
+ * Never goes backwards, even if a different GM client has a skewed clock.
+ * @param {number} previous
+ * @param {number} [now]
+ * @returns {number}
+ */
+export function nextRevision(previous, now = Date.now()) {
+  const prev = Number(previous) || 0;
+  return Math.max(Number(now) || 0, prev + 1);
+}
+
+/**
+ * Resolve a document's effective default ownership level, following
+ * `INHERIT` (-1) on embedded pages up to the parent entry.
+ * @param {number|undefined} level
+ * @param {number|undefined} parentLevel
+ * @returns {number}
+ */
+export function resolveDefaultOwnership(level, parentLevel = 0) {
+  const own = Number(level ?? 0);
+  return own < 0 ? Number(parentLevel ?? 0) : own;
 }
 
 /**
@@ -228,6 +339,8 @@ export function resolveEffectiveIdentity(entry, blocks = []) {
 
 /**
  * Determine whether an entry is unread for a given user read-map.
+ * The read-map stores the entry revision (`lastRevealedAt`) the user last saw,
+ * so both sides of the comparison come from the same (GM) clock.
  * @param {number} lastRevealedAt
  * @param {Record<string, number>} userLastRead
  * @param {string} entryId
@@ -270,4 +383,79 @@ export function matchesSearch(entryView, query) {
     .toLowerCase();
 
   return haystack.includes(needle);
+}
+
+/**
+ * Project raw entry data into the view model shown to a given viewer.
+ * This is the single place where GM-only data is stripped for players, so it is
+ * kept pure and covered by tests.
+ *
+ * NOTE: this is a presentation filter, not a confidentiality boundary. Foundry
+ * sends every JournalEntry (and its pages) to every connected client.
+ *
+ * @param {{
+ *   id: string, uuid?: string, name: string, sort?: number,
+ *   revealed: boolean, visible: boolean, flags: object,
+ *   pages: Array<{ id: string, name: string, sort?: number, revealed: boolean, visible: boolean, system?: object }>
+ * }} raw
+ * @param {{ isGM: boolean, readRevision?: number }} viewer
+ */
+export function projectEntryView(raw, { isGM, readRevision = 0 }) {
+  const flags = normalizeEntryFlags(raw.flags ?? {}, raw.flags?.tab);
+  const read = Number(readRevision) || 0;
+
+  const blocks = sortBlocks(
+    (raw.pages ?? [])
+      .filter(p => isGM || p.visible)
+      .map(p => {
+        const sys = p.system ?? {};
+        const revealedAt = Number(sys.revealedAt ?? 0) || 0;
+        return {
+          id: p.id,
+          name: String(p.name ?? ""),
+          sort: Number(p.sort ?? 0),
+          revealed: Boolean(p.revealed),
+          isNew: Boolean(isGM ? p.revealed : p.visible) && revealedAt > read,
+          inGameDate: String(sys.inGameDate ?? ""),
+          revealedAt,
+          content: String(sys.content ?? ""),
+          overrides: {
+            name: text(sys.overrides?.name),
+            subtitle: text(sys.overrides?.subtitle),
+            image: text(sys.overrides?.image),
+            status: text(sys.overrides?.status)
+          }
+        };
+      })
+  );
+
+  // Players only resolve identity from blocks they can see.
+  const identity = resolveEffectiveIdentity(
+    { name: raw.name, flags },
+    blocks.map(b => ({ ...b, revealed: isGM ? b.revealed : true }))
+  );
+
+  const tabData = structuredClone(flags.tabData);
+  if (!isGM && Array.isArray(tabData.objectives)) {
+    tabData.objectives = tabData.objectives.filter(o => o.revealed);
+  }
+  if (!isGM && Array.isArray(tabData.traits)) {
+    tabData.traits = tabData.traits.filter(t => t.revealed);
+  }
+
+  return {
+    id: raw.id,
+    uuid: raw.uuid ?? "",
+    name: String(raw.name ?? ""),
+    sort: Number(raw.sort ?? 0),
+    revealed: Boolean(raw.revealed),
+    unread: Boolean(isGM ? raw.revealed : raw.visible) && flags.lastRevealedAt > read,
+    flags: { ...flags, prepTags: isGM ? flags.prepTags : [], tabData },
+    effectiveName: identity.name,
+    effectiveSubtitle: identity.subtitle,
+    effectiveImage: identity.image,
+    effectiveStatus: identity.status,
+    hasFutureOverrides: isGM && identity.hasFutureOverrides,
+    blocks
+  };
 }

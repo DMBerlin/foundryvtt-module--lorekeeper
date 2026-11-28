@@ -4,7 +4,12 @@ import {
   groupEntriesForIndex,
   isEntryUnread,
   matchesSearch,
+  nextRevision,
   normalizeEntryFlags,
+  normalizeSubItems,
+  normalizeTabData,
+  projectEntryView,
+  resolveDefaultOwnership,
   resolveEffectiveIdentity,
   sortBlocks,
   sortEntries
@@ -102,4 +107,107 @@ test("groupEntriesForIndex groups characters by affiliation and counts items", (
   assert.equal(groups[0].count, 2);
   assert.equal(groups[1].label, "LOREKEEPER.Groups.Unaffiliated");
   assert.equal(groups[1].count, 1);
+});
+
+test("normalizeTabData rejects unknown enums and drops unknown keys", () => {
+  const quest = normalizeTabData("quests", { priority: "ultra", questStatus: "completed", isHandout: true, giverName: "  Ana " });
+  assert.equal(quest.priority, normalizeTabData("quests", {}).priority);
+  assert.equal(quest.questStatus, "completed");
+  assert.equal(quest.giverName, "Ana");
+  assert.equal("isHandout" in quest, false);
+
+  const journal = normalizeTabData("journal", { sessionNumber: "-3" });
+  assert.equal(journal.sessionNumber, normalizeTabData("journal", {}).sessionNumber);
+});
+
+test("normalizeEntryFlags derives status from the tab status field", () => {
+  const flags = normalizeEntryFlags({ status: "alive", tabData: { threatStatus: "defeated" } }, "threats");
+  assert.equal(flags.status, "defeated");
+  assert.equal(normalizeEntryFlags({ status: "bogus" }, "characters").status, normalizeEntryFlags({}, "characters").status);
+});
+
+test("normalizeSubItems drops empty rows and assigns stable unique ids", () => {
+  const input = [
+    { id: "a", text: "Primeiro", status: "nonsense" },
+    { id: "a", text: "Duplicado" },
+    { text: "Sem id", revealed: false },
+    { id: "b", text: "   " }
+  ];
+  const first = normalizeSubItems(input, "objectives");
+  const second = normalizeSubItems(input, "objectives");
+  assert.deepEqual(first, second);
+  assert.equal(first.length, 3);
+  assert.equal(new Set(first.map(o => o.id)).size, 3);
+  assert.equal(first[0].status, "active");
+  assert.equal(first[2].revealed, false);
+});
+
+test("nextRevision is strictly monotonic even with a skewed clock", () => {
+  assert.equal(nextRevision(0, 500), 500);
+  assert.equal(nextRevision(1000, 500), 1001);
+  assert.equal(nextRevision(1000, 1000), 1001);
+});
+
+test("resolveDefaultOwnership follows INHERIT to the parent level", () => {
+  assert.equal(resolveDefaultOwnership(-1, 2), 2);
+  assert.equal(resolveDefaultOwnership(0, 2), 0);
+  assert.equal(resolveDefaultOwnership(undefined, 2), 0);
+});
+
+function rawQuest() {
+  return {
+    id: "e1",
+    name: "A Mulher sob o Véu",
+    revealed: true,
+    visible: true,
+    flags: {
+      tab: "quests",
+      subtitle: "Figura Misteriosa",
+      prepTags: ["vilã-secreta"],
+      lastRevealedAt: 2000,
+      tabData: {
+        objectives: [
+          { id: "o1", text: "Encontrar o selo", revealed: true },
+          { id: "o2", text: "Trair o conselho", revealed: false }
+        ]
+      }
+    },
+    pages: [
+      { id: "p1", name: "Visível", sort: 100, revealed: true, visible: true,
+        system: { content: "<p>ok</p>", revealedAt: 2000, overrides: { name: "Seraphina" } } },
+      { id: "p2", name: "Segredo", sort: 200, revealed: false, visible: false,
+        system: { content: "<p>spoiler</p>", revealedAt: 0, overrides: { subtitle: "Arquiteta da Armadilha" } } }
+    ]
+  };
+}
+
+test("projectEntryView never exposes locked blocks, hidden objectives or prep tags to players", () => {
+  const view = projectEntryView(rawQuest(), { isGM: false, readRevision: 0 });
+  const serialized = JSON.stringify(view);
+  assert.equal(serialized.includes("spoiler"), false);
+  assert.equal(serialized.includes("Arquiteta"), false);
+  assert.equal(serialized.includes("Trair"), false);
+  assert.equal(serialized.includes("vilã-secreta"), false);
+  assert.deepEqual(view.blocks.map(b => b.id), ["p1"]);
+  assert.equal(view.effectiveName, "Seraphina");
+  assert.equal(view.effectiveSubtitle, "Figura Misteriosa");
+  assert.equal(view.hasFutureOverrides, false);
+});
+
+test("projectEntryView gives the GM every block and flags future overrides", () => {
+  const view = projectEntryView(rawQuest(), { isGM: true, readRevision: 0 });
+  assert.deepEqual(view.blocks.map(b => b.id), ["p1", "p2"]);
+  assert.equal(view.effectiveSubtitle, "Figura Misteriosa");
+  assert.equal(view.hasFutureOverrides, true);
+  assert.deepEqual(view.flags.prepTags, ["vilã-secreta"]);
+});
+
+test("projectEntryView unread and isNew compare against the read revision", () => {
+  const unseen = projectEntryView(rawQuest(), { isGM: false, readRevision: 1500 });
+  assert.equal(unseen.unread, true);
+  assert.equal(unseen.blocks[0].isNew, true);
+
+  const seen = projectEntryView(rawQuest(), { isGM: false, readRevision: 2000 });
+  assert.equal(seen.unread, false);
+  assert.equal(seen.blocks[0].isNew, false);
 });
