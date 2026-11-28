@@ -1,40 +1,38 @@
 <div class="lk-editor-body">
   <div class="lk-form-row">
-    <label>{{lkLocalize "LOREKEEPER.Fields.Name"}}</label>
-    <input type="text" name="name" value="{{name}}" required />
+    <label for="{{idPrefix}}-name">{{lkLocalize "LOREKEEPER.Fields.Name"}}</label>
+    <input type="text" id="{{idPrefix}}-name" name="name" value="{{name}}" required />
   </div>
 
   <div class="lk-form-row">
-    <label>{{lkLocalize "LOREKEEPER.Fields.Subtitle"}}</label>
-    <input type="text" name="subtitle" value="{{subtitle}}" />
+    <label for="{{idPrefix}}-subtitle">{{lkLocalize "LOREKEEPER.Fields.Subtitle"}}</label>
+    <input type="text" id="{{idPrefix}}-subtitle" name="subtitle" value="{{subtitle}}" />
   </div>
 
   <div class="lk-form-row">
-    <label>{{lkLocalize "LOREKEEPER.Fields.FirstImpression"}}</label>
-    <textarea name="firstImpression" rows="3" placeholder="{{lkLocalize 'LOREKEEPER.Fields.FirstImpressionHint'}}">{{firstImpression}}</textarea>
+    <label for="{{idPrefix}}-firstImpression">{{lkLocalize "LOREKEEPER.Fields.FirstImpression"}}</label>
+    <textarea id="{{idPrefix}}-firstImpression" name="firstImpression" rows="3" placeholder="{{lkLocalize 'LOREKEEPER.Fields.FirstImpressionHint'}}">{{firstImpression}}</textarea>
   </div>
 
   <div class="lk-form-grid">
     <div class="lk-form-row">
-      <label>{{lkLocalize "LOREKEEPER.Fields.Image"}}</label>
-      <div class="lk-file-input">
-        <input type="text" name="image" value="{{image}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.ImagePlaceholder'}}" />
-        <button type="button" class="lk-btn" data-action="pickImage">
-          <i class="fa-solid fa-file-image"></i>
-        </button>
-      </div>
+      <label for="{{idPrefix}}-image">{{lkLocalize "LOREKEEPER.Fields.Image"}}</label>
+      <file-picker id="{{idPrefix}}-image" name="image" type="image" value="{{image}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.ImagePlaceholder'}}"></file-picker>
+      {{#if effectiveImage}}
+        <p class="lk-field-hint">{{lkLocalize "LOREKEEPER.Fields.ImageOverriddenHint"}}</p>
+      {{/if}}
     </div>
 
     <div class="lk-form-row">
-      <label>{{lkLocalize "LOREKEEPER.Fields.ImageCredit"}}</label>
-      <input type="text" name="imageCredit" value="{{imageCredit}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.ImageCreditPlaceholder'}}" />
+      <label for="{{idPrefix}}-imageCredit">{{lkLocalize "LOREKEEPER.Fields.ImageCredit"}}</label>
+      <input type="text" id="{{idPrefix}}-imageCredit" name="imageCredit" value="{{imageCredit}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.ImageCreditPlaceholder'}}" />
     </div>
   </div>
 
   <div class="lk-form-grid">
     <div class="lk-form-row">
-      <label>{{lkLocalize "LOREKEEPER.Fields.ImageMode"}}</label>
-      <select name="imageMode">
+      <label for="{{idPrefix}}-imageMode">{{lkLocalize "LOREKEEPER.Fields.ImageMode"}}</label>
+      <select id="{{idPrefix}}-imageMode" name="imageMode">
         {{#each imageModes}}
           <option value="{{id}}" {{#if (eq id ../imageMode)}}selected{{/if}}>{{label}}</option>
         {{/each}}
@@ -42,28 +40,28 @@
     </div>
 
     <div class="lk-form-row">
-      <label>{{lkLocalize "LOREKEEPER.Fields.EncounterNote"}}</label>
-      <input type="text" name="encounterNote" value="{{encounterNote}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.EncounterNoteHint'}}" />
+      <label for="{{idPrefix}}-encounterNote">{{lkLocalize "LOREKEEPER.Fields.EncounterNote"}}</label>
+      <input type="text" id="{{idPrefix}}-encounterNote" name="encounterNote" value="{{encounterNote}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.EncounterNoteHint'}}" />
     </div>
   </div>
 
   {{#if isJournal}}
     <div class="lk-form-grid">
       <div class="lk-form-row">
-        <label>{{lkLocalize "LOREKEEPER.Fields.Act"}}</label>
-        <input type="text" name="act" value="{{tabData.act}}" />
+        <label for="{{idPrefix}}-act">{{lkLocalize "LOREKEEPER.Fields.Act"}}</label>
+        <input type="text" id="{{idPrefix}}-act" name="act" value="{{tabData.act}}" />
       </div>
       <div class="lk-form-row">
-        <label>{{lkLocalize "LOREKEEPER.Fields.Chapter"}}</label>
-        <input type="text" name="chapter" value="{{tabData.chapter}}" />
+        <label for="{{idPrefix}}-chapter">{{lkLocalize "LOREKEEPER.Fields.Chapter"}}</label>
+        <input type="text" id="{{idPrefix}}-chapter" name="chapter" value="{{tabData.chapter}}" />
       </div>
       <div class="lk-form-row">
-        <label>{{lkLocalize "LOREKEEPER.Fields.SessionNumber"}}</label>
-        <input type="number" name="sessionNumber" value="{{tabData.sessionNumber}}" min="1" />
+        <label for="{{idPrefix}}-sessionNumber">{{lkLocalize "LOREKEEPER.Fields.SessionNumber"}}</label>
+        <input type="number" id="{{idPrefix}}-sessionNumber" name="sessionNumber" value="{{tabData.sessionNumber}}" min="1" />
       </div>
       <div class="lk-form-row">
-        <label>{{lkLocalize "LOREKEEPER.Fields.InGameDate"}}</label>
-        <input type="text" name="inGameDate" value="{{tabData.inGameDate}}" />
+        <label for="{{idPrefix}}-inGameDate">{{lkLocalize "LOREKEEPER.Fields.InGameDate"}}</label>
+        <input type="text" id="{{idPrefix}}-inGameDate" name="inGameDate" value="{{tabData.inGameDate}}" />
       </div>
     </div>
   {{/if}}
@@ -71,48 +69,48 @@
   {{#if isQuest}}
     <div class="lk-form-grid">
       <div class="lk-form-row">
-        <label>{{lkLocalize "LOREKEEPER.Fields.Priority"}}</label>
-        <select name="priority">
+        <label for="{{idPrefix}}-priority">{{lkLocalize "LOREKEEPER.Fields.Priority"}}</label>
+        <select id="{{idPrefix}}-priority" name="priority">
           {{#each questPriorities}}
             <option value="{{id}}" {{#if (eq id ../tabData.priority)}}selected{{/if}}>{{label}}</option>
           {{/each}}
         </select>
       </div>
       <div class="lk-form-row">
-        <label>{{lkLocalize "LOREKEEPER.Fields.Status"}}</label>
-        <select name="questStatus">
+        <label for="{{idPrefix}}-questStatus">{{lkLocalize "LOREKEEPER.Fields.Status"}}</label>
+        <select id="{{idPrefix}}-questStatus" name="questStatus">
           {{#each questStatuses}}
             <option value="{{id}}" {{#if (eq id ../tabData.questStatus)}}selected{{/if}}>{{label}}</option>
           {{/each}}
         </select>
       </div>
       <div class="lk-form-row">
-        <label>{{lkLocalize "LOREKEEPER.Fields.Giver"}}</label>
-        <input type="text" name="giverName" value="{{tabData.giverName}}" />
+        <label for="{{idPrefix}}-giverName">{{lkLocalize "LOREKEEPER.Fields.Giver"}}</label>
+        <input type="text" id="{{idPrefix}}-giverName" name="giverName" value="{{tabData.giverName}}" />
       </div>
     </div>
 
     <div class="lk-subitems-editor">
       <div class="lk-subitems-header">
-        <label>{{lkLocalize "LOREKEEPER.Fields.Objectives"}}</label>
+        <span class="lk-subitems-title" id="{{idPrefix}}-objectives">{{lkLocalize "LOREKEEPER.Fields.Objectives"}}</span>
         <button type="button" class="lk-btn" data-action="addSubItem">
-          <i class="fa-solid fa-plus"></i> {{lkLocalize "LOREKEEPER.Actions.AddObjective"}}
+          <i class="fa-solid fa-plus" aria-hidden="true"></i> {{lkLocalize "LOREKEEPER.Actions.AddObjective"}}
         </button>
       </div>
       {{#each subItems}}
         <div class="lk-subitem-row" data-item-id="{{id}}">
-          <input type="text" data-field="text" value="{{text}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.ObjectiveText'}}" />
-          <select data-field="status">
+          <input type="text" data-field="text" value="{{text}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.ObjectiveText'}}" aria-label="{{lkLocalize 'LOREKEEPER.Fields.ObjectiveText'}}" />
+          <select data-field="status" aria-label="{{lkLocalize 'LOREKEEPER.Fields.Status'}}">
             <option value="active" {{#if (eq status 'active')}}selected{{/if}}>{{lkLocalize "LOREKEEPER.QuestStatus.active"}}</option>
             <option value="completed" {{#if (eq status 'completed')}}selected{{/if}}>{{lkLocalize "LOREKEEPER.QuestStatus.completed"}}</option>
             <option value="failed" {{#if (eq status 'failed')}}selected{{/if}}>{{lkLocalize "LOREKEEPER.QuestStatus.failed"}}</option>
           </select>
           <label class="lk-inline-check" title="{{lkLocalize 'LOREKEEPER.Actions.Reveal'}}">
-            <input type="checkbox" data-field="revealed" {{#if revealed}}checked{{/if}} />
-            <i class="fa-solid fa-eye"></i>
+            <input type="checkbox" data-field="revealed" {{#if revealed}}checked{{/if}} aria-label="{{lkLocalize 'LOREKEEPER.Actions.Reveal'}}" />
+            <i class="fa-solid fa-eye" aria-hidden="true"></i>
           </label>
-          <button type="button" class="lk-mini-btn is-danger" data-action="removeSubItem" data-index="{{@index}}">
-            <i class="fa-solid fa-trash"></i>
+          <button type="button" class="lk-mini-btn is-danger" data-action="removeSubItem" data-index="{{@index}}" aria-label="{{lkLocalize 'LOREKEEPER.Actions.Remove'}}" data-tooltip>
+            <i class="fa-solid fa-trash" aria-hidden="true"></i>
           </button>
         </div>
       {{/each}}
@@ -122,18 +120,12 @@
   {{#if isDiscovery}}
     <div class="lk-form-grid">
       <div class="lk-form-row">
-        <label>{{lkLocalize "LOREKEEPER.Fields.Category"}}</label>
-        <select name="subCategory">
+        <label for="{{idPrefix}}-subCategory">{{lkLocalize "LOREKEEPER.Fields.Category"}}</label>
+        <select id="{{idPrefix}}-subCategory" name="subCategory">
           {{#each discoveryCategories}}
             <option value="{{id}}" {{#if (eq id ../tabData.subCategory)}}selected{{/if}}>{{label}}</option>
           {{/each}}
         </select>
-      </div>
-      <div class="lk-form-row lk-checkbox-row">
-        <label class="lk-inline-check">
-          <input type="checkbox" name="isHandout" {{#if tabData.isHandout}}checked{{/if}} />
-          <span>{{lkLocalize "LOREKEEPER.Fields.IsHandout"}}</span>
-        </label>
       </div>
     </div>
   {{/if}}
@@ -141,16 +133,16 @@
   {{#if isThreat}}
     <div class="lk-form-grid">
       <div class="lk-form-row">
-        <label>{{lkLocalize "LOREKEEPER.Fields.ThreatType"}}</label>
-        <select name="threatType">
+        <label for="{{idPrefix}}-threatType">{{lkLocalize "LOREKEEPER.Fields.ThreatType"}}</label>
+        <select id="{{idPrefix}}-threatType" name="threatType">
           {{#each threatTypes}}
             <option value="{{id}}" {{#if (eq id ../tabData.threatType)}}selected{{/if}}>{{label}}</option>
           {{/each}}
         </select>
       </div>
       <div class="lk-form-row">
-        <label>{{lkLocalize "LOREKEEPER.Fields.Status"}}</label>
-        <select name="threatStatus">
+        <label for="{{idPrefix}}-threatStatus">{{lkLocalize "LOREKEEPER.Fields.Status"}}</label>
+        <select id="{{idPrefix}}-threatStatus" name="threatStatus">
           {{#each threatStatuses}}
             <option value="{{id}}" {{#if (eq id ../tabData.threatStatus)}}selected{{/if}}>{{label}}</option>
           {{/each}}
@@ -160,21 +152,21 @@
 
     <div class="lk-subitems-editor">
       <div class="lk-subitems-header">
-        <label>{{lkLocalize "LOREKEEPER.Fields.Traits"}}</label>
+        <span class="lk-subitems-title" id="{{idPrefix}}-traits">{{lkLocalize "LOREKEEPER.Fields.Traits"}}</span>
         <button type="button" class="lk-btn" data-action="addSubItem">
-          <i class="fa-solid fa-plus"></i> {{lkLocalize "LOREKEEPER.Actions.AddTrait"}}
+          <i class="fa-solid fa-plus" aria-hidden="true"></i> {{lkLocalize "LOREKEEPER.Actions.AddTrait"}}
         </button>
       </div>
       {{#each subItems}}
         <div class="lk-subitem-row" data-item-id="{{id}}">
-          <input type="text" data-field="label" value="{{label}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.TraitLabel'}}" class="lk-trait-label-input" />
-          <input type="text" data-field="text" value="{{text}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.TraitText'}}" />
+          <input type="text" data-field="label" value="{{label}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.TraitLabel'}}" aria-label="{{lkLocalize 'LOREKEEPER.Fields.TraitLabel'}}" class="lk-trait-label-input" />
+          <input type="text" data-field="text" value="{{text}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.TraitText'}}" aria-label="{{lkLocalize 'LOREKEEPER.Fields.TraitText'}}" />
           <label class="lk-inline-check" title="{{lkLocalize 'LOREKEEPER.Actions.Reveal'}}">
-            <input type="checkbox" data-field="revealed" {{#if revealed}}checked{{/if}} />
-            <i class="fa-solid fa-eye"></i>
+            <input type="checkbox" data-field="revealed" {{#if revealed}}checked{{/if}} aria-label="{{lkLocalize 'LOREKEEPER.Actions.Reveal'}}" />
+            <i class="fa-solid fa-eye" aria-hidden="true"></i>
           </label>
-          <button type="button" class="lk-mini-btn is-danger" data-action="removeSubItem" data-index="{{@index}}">
-            <i class="fa-solid fa-trash"></i>
+          <button type="button" class="lk-mini-btn is-danger" data-action="removeSubItem" data-index="{{@index}}" aria-label="{{lkLocalize 'LOREKEEPER.Actions.Remove'}}" data-tooltip>
+            <i class="fa-solid fa-trash" aria-hidden="true"></i>
           </button>
         </div>
       {{/each}}
@@ -184,46 +176,46 @@
   {{#if isCharacter}}
     <div class="lk-form-grid">
       <div class="lk-form-row">
-        <label>{{lkLocalize "LOREKEEPER.Fields.Status"}}</label>
-        <select name="status">
+        <label for="{{idPrefix}}-status">{{lkLocalize "LOREKEEPER.Fields.Status"}}</label>
+        <select id="{{idPrefix}}-status" name="status">
           {{#each characterStatuses}}
             <option value="{{id}}" {{#if (eq id ../status)}}selected{{/if}}>{{label}}</option>
           {{/each}}
         </select>
       </div>
       <div class="lk-form-row">
-        <label>{{lkLocalize "LOREKEEPER.Fields.Disposition"}}</label>
-        <select name="disposition">
+        <label for="{{idPrefix}}-disposition">{{lkLocalize "LOREKEEPER.Fields.Disposition"}}</label>
+        <select id="{{idPrefix}}-disposition" name="disposition">
           {{#each characterDispositions}}
             <option value="{{id}}" {{#if (eq id ../tabData.disposition)}}selected{{/if}}>{{label}}</option>
           {{/each}}
         </select>
       </div>
       <div class="lk-form-row">
-        <label>{{lkLocalize "LOREKEEPER.Fields.Affiliation"}}</label>
-        <input type="text" name="affiliation" value="{{tabData.affiliation}}" />
+        <label for="{{idPrefix}}-affiliation">{{lkLocalize "LOREKEEPER.Fields.Affiliation"}}</label>
+        <input type="text" id="{{idPrefix}}-affiliation" name="affiliation" value="{{tabData.affiliation}}" />
       </div>
       <div class="lk-form-row">
-        <label>{{lkLocalize "LOREKEEPER.Fields.Location"}}</label>
-        <input type="text" name="location" value="{{tabData.location}}" />
+        <label for="{{idPrefix}}-location">{{lkLocalize "LOREKEEPER.Fields.Location"}}</label>
+        <input type="text" id="{{idPrefix}}-location" name="location" value="{{tabData.location}}" />
       </div>
     </div>
   {{/if}}
 
   <div class="lk-form-grid">
     <div class="lk-form-row">
-      <label>{{lkLocalize "LOREKEEPER.Fields.Tags"}}</label>
-      <input type="text" name="tags" value="{{tags}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.TagsPlaceholder'}}" />
+      <label for="{{idPrefix}}-tags">{{lkLocalize "LOREKEEPER.Fields.Tags"}}</label>
+      <input type="text" id="{{idPrefix}}-tags" name="tags" value="{{tags}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.TagsPlaceholder'}}" />
     </div>
     <div class="lk-form-row">
-      <label>{{lkLocalize "LOREKEEPER.Editor.PrepTags"}}</label>
-      <input type="text" name="prepTags" value="{{prepTags}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.PrepTagsPlaceholder'}}" />
+      <label for="{{idPrefix}}-prepTags">{{lkLocalize "LOREKEEPER.Editor.PrepTags"}}</label>
+      <input type="text" id="{{idPrefix}}-prepTags" name="prepTags" value="{{prepTags}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.PrepTagsPlaceholder'}}" />
     </div>
   </div>
 
   <footer class="lk-editor-footer">
     <button type="submit" class="lk-btn lk-btn-primary">
-      <i class="fa-solid fa-floppy-disk"></i>
+      <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
       <span>{{lkLocalize "LOREKEEPER.Actions.Save"}}</span>
     </button>
   </footer>

@@ -1,50 +1,45 @@
 <div class="lk-editor-body">
   <div class="lk-form-grid">
     <div class="lk-form-row">
-      <label>{{lkLocalize "LOREKEEPER.Fields.BlockTitle"}}</label>
-      <input type="text" name="name" value="{{name}}" required />
+      <label for="{{idPrefix}}-name">{{lkLocalize "LOREKEEPER.Fields.BlockTitle"}}</label>
+      <input type="text" id="{{idPrefix}}-name" name="name" value="{{name}}" required />
     </div>
     <div class="lk-form-row">
-      <label>{{lkLocalize "LOREKEEPER.Fields.InGameDate"}}</label>
-      <input type="text" name="inGameDate" value="{{inGameDate}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.InGameDatePlaceholder'}}" />
+      <label for="{{idPrefix}}-inGameDate">{{lkLocalize "LOREKEEPER.Fields.InGameDate"}}</label>
+      <input type="text" id="{{idPrefix}}-inGameDate" name="inGameDate" value="{{inGameDate}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.InGameDatePlaceholder'}}" />
     </div>
   </div>
 
   <div class="lk-form-row">
-    <label>{{lkLocalize "LOREKEEPER.Fields.Content"}}</label>
-    <prose-mirror name="content" value="{{content}}"></prose-mirror>
+    <label for="{{idPrefix}}-content">{{lkLocalize "LOREKEEPER.Fields.Content"}}</label>
+    <prose-mirror id="{{idPrefix}}-content" name="content" value="{{content}}"></prose-mirror>
   </div>
 
   <details class="lk-overrides-details">
     <summary>{{lkLocalize "LOREKEEPER.Editor.OverridesSummary"}}</summary>
     <div class="lk-form-grid">
       <div class="lk-form-row">
-        <label>{{lkLocalize "LOREKEEPER.Fields.OverrideName"}}</label>
-        <input type="text" name="overrides.name" value="{{overrides.name}}" />
+        <label for="{{idPrefix}}-overrides-name">{{lkLocalize "LOREKEEPER.Fields.OverrideName"}}</label>
+        <input type="text" id="{{idPrefix}}-overrides-name" name="overrides.name" value="{{overrides.name}}" />
       </div>
       <div class="lk-form-row">
-        <label>{{lkLocalize "LOREKEEPER.Fields.OverrideSubtitle"}}</label>
-        <input type="text" name="overrides.subtitle" value="{{overrides.subtitle}}" />
+        <label for="{{idPrefix}}-overrides-subtitle">{{lkLocalize "LOREKEEPER.Fields.OverrideSubtitle"}}</label>
+        <input type="text" id="{{idPrefix}}-overrides-subtitle" name="overrides.subtitle" value="{{overrides.subtitle}}" />
       </div>
       <div class="lk-form-row">
-        <label>{{lkLocalize "LOREKEEPER.Fields.OverrideImage"}}</label>
-        <div class="lk-file-input">
-          <input type="text" name="overrides.image" value="{{overrides.image}}" />
-          <button type="button" class="lk-btn" data-action="pickOverrideImage">
-            <i class="fa-solid fa-file-image"></i>
-          </button>
-        </div>
+        <label for="{{idPrefix}}-overrides-image">{{lkLocalize "LOREKEEPER.Fields.OverrideImage"}}</label>
+        <file-picker id="{{idPrefix}}-overrides-image" name="overrides.image" type="image" value="{{overrides.image}}"></file-picker>
       </div>
       <div class="lk-form-row">
-        <label>{{lkLocalize "LOREKEEPER.Fields.OverrideStatus"}}</label>
-        <input type="text" name="overrides.status" value="{{overrides.status}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.OverrideStatusPlaceholder'}}" />
+        <label for="{{idPrefix}}-overrides-status">{{lkLocalize "LOREKEEPER.Fields.OverrideStatus"}}</label>
+        <input type="text" id="{{idPrefix}}-overrides-status" name="overrides.status" value="{{overrides.status}}" placeholder="{{lkLocalize 'LOREKEEPER.Fields.OverrideStatusPlaceholder'}}" />
       </div>
     </div>
   </details>
 
   <footer class="lk-editor-footer">
     <button type="submit" class="lk-btn lk-btn-primary">
-      <i class="fa-solid fa-floppy-disk"></i>
+      <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
       <span>{{lkLocalize "LOREKEEPER.Actions.Save"}}</span>
     </button>
   </footer>

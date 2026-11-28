@@ -1,23 +1,22 @@
 import {
   CHARACTER_DISPOSITIONS,
   CHARACTER_STATUSES,
-  DEFAULT_THEME_ID,
   DISCOVERY_CATEGORIES,
   IMAGE_MODES,
   MODULE_ID,
   QUEST_PRIORITIES,
   QUEST_STATUSES,
-  SETTINGS,
   THREAT_STATUSES,
   THREAT_TYPES
 } from "../constants.mjs";
-import { createEntry, getEntryById, updateBlock, updateEntry } from "../data/repository.mjs";
-import { defaultTabData, parseTagList } from "../data/helpers.mjs";
+import { createEntry, getEntryById, updateEntry } from "../data/repository.mjs";
+import { normalizeEntryFlags, parseTagList } from "../data/helpers.mjs";
 import { localize } from "../i18n.mjs";
+import { LorekeeperEditorBase } from "./editor-base.mjs";
 
-const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+const options = (ids, prefix) => ids.map(id => ({ id, label: localize(`${prefix}.${id}`) }));
 
-export class LorekeeperEntryEditor extends HandlebarsApplicationMixin(ApplicationV2) {
+export class LorekeeperEntryEditor extends LorekeeperEditorBase {
   static DEFAULT_OPTIONS = {
     classes: ["lorekeeper-app", "lorekeeper-editor"],
     tag: "form",
@@ -32,7 +31,6 @@ export class LorekeeperEntryEditor extends HandlebarsApplicationMixin(Applicatio
       closeOnSubmit: true
     },
     actions: {
-      pickImage: LorekeeperEntryEditor.#onPickImage,
       addSubItem: LorekeeperEntryEditor.#onAddSubItem,
       removeSubItem: LorekeeperEntryEditor.#onRemoveSubItem
     }
@@ -42,49 +40,32 @@ export class LorekeeperEntryEditor extends HandlebarsApplicationMixin(Applicatio
     form: { template: `modules/${MODULE_ID}/templates/entry-editor.hbs` }
   };
 
-  static #openWindows = new Map();
-
-  static openSingleton(opts = {}) {
-    const key = opts.entryId ? `entry:${opts.entryId}` : "entry:new";
-    const existing = this.#openWindows.get(key);
-    if (existing) {
-      if (existing.rendered) existing.bringToFront();
-      return existing;
-    }
-    const id = opts.entryId
-      ? `lorekeeper-entry-editor-${opts.entryId}`
-      : "lorekeeper-entry-editor-new";
-    const app = new this({ ...opts, id, singletonKey: key });
-    this.#openWindows.set(key, app);
-    app.render({ force: true });
-    return app;
+  /**
+   * Open the single editor for a new entry or an existing one.
+   * @param {{ entryId?: string, tab?: string, onSaved?: Function }} opts
+   */
+  static open(opts = {}) {
+    const target = opts.entryId ?? "new";
+    return this.openSingleton(`entry:${target}`, () => new this({ ...opts, id: `lorekeeper-entry-editor-${target}` }));
   }
 
-  constructor({ entryId = null, tab = "journal", onSaved = null, id, singletonKey = null } = {}) {
-    super(id ? { id } : {});
-    this._singletonKey = singletonKey;
+  /**
+   * Unsaved form values, captured before re-rendering for sub-item changes.
+   * @type {object|null}
+   */
+  #draft = null;
+
+  constructor({ entryId = null, tab = "journal", onSaved = null, id } = {}) {
+    super({ id });
     this.entryId = entryId;
     this.tab = tab;
     this.onSaved = onSaved;
     const existing = entryId ? getEntryById(entryId) : null;
     if (existing) this.tab = existing.flags.tab;
-    this.initialEffectiveImage = existing?.effectiveImage ?? "";
-    this.draftSubItems = existing
-      ? foundry.utils.deepClone(
-          this.tab === "quests"
-            ? existing.flags.tabData.objectives ?? []
-            : this.tab === "threats"
-              ? existing.flags.tabData.traits ?? []
-              : []
-        )
-      : [];
-  }
-
-  async _onClose(options) {
-    if (this._singletonKey) {
-      LorekeeperEntryEditor.#openWindows.delete(this._singletonKey);
-    }
-    return super._onClose(options);
+    const td = existing?.flags.tabData ?? {};
+    this.draftSubItems = foundry.utils.deepClone(
+      this.tab === "quests" ? td.objectives ?? [] : this.tab === "threats" ? td.traits ?? [] : []
+    );
   }
 
   get title() {
@@ -93,99 +74,74 @@ export class LorekeeperEntryEditor extends HandlebarsApplicationMixin(Applicatio
     );
   }
 
-  _onRender(context, options) {
-    super._onRender(context, options);
-    const theme = game.settings.get(MODULE_ID, SETTINGS.THEME) || DEFAULT_THEME_ID;
-    this.element.dataset.theme = theme;
-  }
-
   async _prepareContext() {
     const existing = this.entryId ? getEntryById(this.entryId) : null;
-    const flags = existing?.flags ?? {
-      tab: this.tab,
-      subtitle: "",
-      image: "",
-      imageMode: this.tab === "characters" || this.tab === "threats" ? "portrait" : "banner",
-      status: this.tab === "characters" ? "alive" : this.tab === "threats" ? "active" : this.tab === "quests" ? "active" : "",
-      tags: [],
-      prepTags: [],
-      tabData: defaultTabData(this.tab)
-    };
+    const flags = existing?.flags ?? normalizeEntryFlags({ tab: this.tab }, this.tab);
+    const values = this.#draft ?? { ...flags, name: existing?.name ?? "" };
+    const imageOverridden = Boolean(existing?.effectiveImage && existing.effectiveImage !== flags.image);
 
     return {
+      idPrefix: this.id,
       isEdit: Boolean(existing),
       tab: this.tab,
       tabLabel: localize(`LOREKEEPER.Tabs.${this.tab}`),
-      name: existing?.name ?? "",
-      subtitle: flags.subtitle ?? "",
-      firstImpression: flags.firstImpression ?? "",
-      encounterNote: flags.encounterNote ?? "",
-      image: existing?.effectiveImage || flags.image || "",
-      imageCredit: flags.imageCredit ?? "",
-      imageMode: flags.imageMode,
-      status: flags.status ?? "",
-      tags: (flags.tags ?? []).join(", "),
-      prepTags: (flags.prepTags ?? []).join(", "),
-      tabData: flags.tabData ?? defaultTabData(this.tab),
+      name: values.name,
+      subtitle: values.subtitle,
+      firstImpression: values.firstImpression,
+      encounterNote: values.encounterNote,
+      image: values.image,
+      effectiveImage: imageOverridden ? existing.effectiveImage : "",
+      imageCredit: values.imageCredit,
+      imageMode: values.imageMode,
+      status: values.status,
+      tags: values.tags.join(", "),
+      prepTags: values.prepTags.join(", "),
+      tabData: values.tabData,
       subItems: this.draftSubItems,
       isJournal: this.tab === "journal",
       isQuest: this.tab === "quests",
       isDiscovery: this.tab === "discoveries",
       isThreat: this.tab === "threats",
       isCharacter: this.tab === "characters",
-      imageModes: IMAGE_MODES.map(id => ({ id, label: localize(`LOREKEEPER.ImageMode.${id}`) })),
-      questPriorities: QUEST_PRIORITIES.map(id => ({ id, label: localize(`LOREKEEPER.QuestPriority.${id}`) })),
-      questStatuses: QUEST_STATUSES.map(id => ({ id, label: localize(`LOREKEEPER.QuestStatus.${id}`) })),
-      discoveryCategories: DISCOVERY_CATEGORIES.map(id => ({ id, label: localize(`LOREKEEPER.DiscoveryCategory.${id}`) })),
-      threatTypes: THREAT_TYPES.map(id => ({ id, label: localize(`LOREKEEPER.ThreatType.${id}`) })),
-      threatStatuses: THREAT_STATUSES.map(id => ({ id, label: localize(`LOREKEEPER.ThreatStatus.${id}`) })),
-      characterStatuses: CHARACTER_STATUSES.map(id => ({ id, label: localize(`LOREKEEPER.CharacterStatus.${id}`) })),
-      characterDispositions: CHARACTER_DISPOSITIONS.map(id => ({ id, label: localize(`LOREKEEPER.Disposition.${id}`) }))
+      imageModes: options(IMAGE_MODES, "LOREKEEPER.ImageMode"),
+      questPriorities: options(QUEST_PRIORITIES, "LOREKEEPER.QuestPriority"),
+      questStatuses: options(QUEST_STATUSES, "LOREKEEPER.QuestStatus"),
+      discoveryCategories: options(DISCOVERY_CATEGORIES, "LOREKEEPER.DiscoveryCategory"),
+      threatTypes: options(THREAT_TYPES, "LOREKEEPER.ThreatType"),
+      threatStatuses: options(THREAT_STATUSES, "LOREKEEPER.ThreatStatus"),
+      characterStatuses: options(CHARACTER_STATUSES, "LOREKEEPER.CharacterStatus"),
+      characterDispositions: options(CHARACTER_DISPOSITIONS, "LOREKEEPER.Disposition")
     };
   }
 
-  static #onPickImage() {
-    const input = this.element.querySelector("input[name='image']");
-    const Picker = foundry.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
-    new Picker({
-      type: "image",
-      current: input?.value || "",
-      callback: path => {
-        if (input) input.value = path;
-      }
-    }).render(true);
+  /** Keep every unsaved field when the form re-renders to add or remove a sub-item. */
+  #captureDraft() {
+    this.#syncSubItemsFromDom();
+    const formData = new foundry.applications.ux.FormDataExtended(this.element);
+    this.#draft = this.#readForm(formData.object);
   }
 
   static #onAddSubItem() {
-    this.#syncSubItemsFromDom();
+    this.#captureDraft();
+    const id = foundry.utils.randomID();
     if (this.tab === "quests") {
-      this.draftSubItems.push({
-        id: foundry.utils.randomID(),
-        text: "",
-        status: "active",
-        revealed: true
-      });
+      this.draftSubItems.push({ id, text: "", status: "active", revealed: true });
     } else if (this.tab === "threats") {
-      this.draftSubItems.push({
-        id: foundry.utils.randomID(),
-        label: "",
-        text: "",
-        revealed: true
-      });
+      this.draftSubItems.push({ id, label: "", text: "", revealed: true });
     }
-    this.render({ force: true });
+    this.render();
   }
 
   static #onRemoveSubItem(_ev, target) {
-    this.#syncSubItemsFromDom();
+    this.#captureDraft();
     const idx = Number(target.dataset.index);
-    if (!Number.isNaN(idx)) this.draftSubItems.splice(idx, 1);
-    this.render({ force: true });
+    if (Number.isInteger(idx)) this.draftSubItems.splice(idx, 1);
+    this.render();
   }
 
   #syncSubItemsFromDom() {
-    const rows = this.element?.querySelectorAll(".lk-subitem-row") ?? [];
-    if (!rows.length) return;
+    const rows = this.element?.querySelectorAll(".lk-subitem-row");
+    if (!rows) return;
     this.draftSubItems = [...rows].map(row => {
       const id = row.dataset.itemId || foundry.utils.randomID();
       const text = row.querySelector("[data-field='text']")?.value?.trim() ?? "";
@@ -199,75 +155,66 @@ export class LorekeeperEntryEditor extends HandlebarsApplicationMixin(Applicatio
     });
   }
 
-  static async #onSubmit(_ev, _form, formData) {
-    this.#syncSubItemsFromDom();
-    const raw = foundry.utils.expandObject(formData.object);
-
-    const tabData = defaultTabData(this.tab);
+  /**
+   * Turn flat form values into the entry payload shape. Validation and
+   * dropping of empty sub-items happen in `normalizeEntryFlags`.
+   * @param {object} object  Flat form data.
+   */
+  #readForm(object) {
+    const raw = foundry.utils.expandObject(object);
+    const str = key => String(raw[key] ?? "").trim();
+    const tabData = {};
     if (this.tab === "journal") {
-      tabData.act = String(raw.act ?? "").trim();
-      tabData.chapter = String(raw.chapter ?? "").trim();
-      tabData.sessionNumber = Number(raw.sessionNumber ?? 1) || 1;
-      tabData.inGameDate = String(raw.inGameDate ?? "").trim();
+      Object.assign(tabData, {
+        act: str("act"),
+        chapter: str("chapter"),
+        sessionNumber: Number(raw.sessionNumber) || 1,
+        inGameDate: str("inGameDate")
+      });
     } else if (this.tab === "quests") {
-      tabData.priority = raw.priority || "main";
-      tabData.questStatus = raw.questStatus || "active";
-      tabData.giverName = String(raw.giverName ?? "").trim();
-      tabData.objectives = this.draftSubItems.filter(o => o.text);
+      Object.assign(tabData, {
+        priority: raw.priority,
+        questStatus: raw.questStatus,
+        giverName: str("giverName"),
+        objectives: this.draftSubItems
+      });
     } else if (this.tab === "discoveries") {
-      tabData.subCategory = raw.subCategory || "places";
-      tabData.isHandout = Boolean(raw.isHandout);
+      tabData.subCategory = raw.subCategory;
     } else if (this.tab === "threats") {
-      tabData.threatType = raw.threatType || "antagonist";
-      tabData.threatStatus = raw.threatStatus || "active";
-      tabData.traits = this.draftSubItems.filter(t => t.text || t.label);
+      Object.assign(tabData, {
+        threatType: raw.threatType,
+        threatStatus: raw.threatStatus,
+        traits: this.draftSubItems
+      });
     } else if (this.tab === "characters") {
-      tabData.disposition = raw.disposition || "neutral";
-      tabData.affiliation = String(raw.affiliation ?? "").trim();
-      tabData.location = String(raw.location ?? "").trim();
+      Object.assign(tabData, {
+        disposition: raw.disposition,
+        affiliation: str("affiliation"),
+        location: str("location")
+      });
     }
 
-    const status = this.tab === "quests"
-      ? tabData.questStatus
-      : this.tab === "threats"
-        ? tabData.threatStatus
-        : String(raw.status ?? "");
-
-    const newImage = String(raw.image ?? "").trim();
-    const payload = {
-      name: String(raw.name ?? "").trim(),
-      subtitle: String(raw.subtitle ?? "").trim(),
-      firstImpression: String(raw.firstImpression ?? "").trim(),
-      encounterNote: String(raw.encounterNote ?? "").trim(),
-      image: newImage,
-      imageCredit: String(raw.imageCredit ?? "").trim(),
-      imageMode: raw.imageMode || "portrait",
-      status,
+    return {
+      name: str("name"),
+      subtitle: str("subtitle"),
+      firstImpression: str("firstImpression"),
+      encounterNote: str("encounterNote"),
+      image: str("image"),
+      imageCredit: str("imageCredit"),
+      imageMode: raw.imageMode,
+      status: str("status"),
       tags: parseTagList(raw.tags),
       prepTags: parseTagList(raw.prepTags),
       tabData
     };
+  }
 
+  static async #onSubmit(_ev, _form, formData) {
+    this.#syncSubItemsFromDom();
+    const payload = this.#readForm(formData.object);
     const doc = this.entryId
       ? await updateEntry(this.entryId, payload)
       : await createEntry(this.tab, payload);
-
-    // If GM changed the displayed image on an entry whose revealed block(s) had an image override,
-    // clear those revealed overrides so the newly chosen image takes effect immediately.
-    if (this.entryId && newImage !== this.initialEffectiveImage) {
-      const updated = getEntryById(this.entryId);
-      for (const block of updated?.blocks ?? []) {
-        if (block.revealed && block.overrides?.image) {
-          await updateBlock(this.entryId, block.id, {
-            name: block.name,
-            inGameDate: block.inGameDate,
-            content: block.content,
-            overrides: { ...block.overrides, image: "" }
-          });
-        }
-      }
-    }
-
     if (doc) this.onSaved?.(doc);
   }
 }

@@ -17,6 +17,7 @@ Não edite as seções de versão à mão.
 ### Changed
 
 - `make check` agora usa `tools/check.mjs` (Node) para validar arquivos declarados no manifesto, chaves i18n usadas em código e templates referenciados.
+- Campos de imagem usam o `<file-picker>` nativo do Foundry, e os editores compartilham uma base singleton que libera a janela se a renderização falhar.
 
 ### Fixed
 
@@ -26,6 +27,7 @@ Não edite as seções de versão à mão.
 - `seedDemoData({ replace: true })` cria os novos dados antes de apagar os antigos e marca a origem com a flag `demo`.
 - O som de descoberta usa o contexto de áudio de interface do Foundry e respeita o volume de interface.
 - Temas registrados só com `variables` herdam os tokens do `clay-ember`; variáveis fora de `--lk-*` são ignoradas e temas desconhecidos caem no padrão.
+- Editores de entrada e bloco preservam campos não salvos ao adicionar/remover objetivos ou traços, e não apagam mais overrides de imagem.
 
 ### Security
 
