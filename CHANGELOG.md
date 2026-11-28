@@ -10,6 +10,10 @@ Não edite as seções de versão à mão.
 
 ## Unreleased
 
+## v0.1.0 - 2026-11-28
+
+**Compatibilidade:** Foundry VTT (mínimo 14, verificado 14.370)
+
 ### Added
 
 - Codex Vivo de Campanha em tela cheia para Foundry VTT v14+, 100% agnóstico a sistema, com 5 abas estruturadas (Diário, Missões, Descobertas, Ameaças e Personagens), revelação progressiva zero-spoiler por blocos (`TypeDataModel`), modo de prévia de jogador para o Mestre, tema padrão `clay-ember` extensível e localização completa em `pt-BR` e `en`.

@@ -36,9 +36,13 @@
   "documentTypes": {
     "JournalEntryPage": {
       "block": {
-        "htmlFields": ["content"],
+        "htmlFields": [
+          "content"
+        ],
         "filePathFields": {
-          "overrides.image": ["IMAGE"]
+          "overrides.image": [
+            "IMAGE"
+          ]
         }
       }
     }
