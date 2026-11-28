@@ -9,6 +9,7 @@
       "url": "https://github.com/DMBerlin"
     }
   ],
+  "license": "LICENSE",
   "compatibility": {
     "minimum": "14",
     "verified": "14.370"

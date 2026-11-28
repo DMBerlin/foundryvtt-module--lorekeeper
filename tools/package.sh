@@ -31,7 +31,7 @@ if [[ "$download" != "$expected_download" ]]; then
   exit 1
 fi
 
-sources=(module.json README.md CHANGELOG.md assets lang scripts styles templates)
+sources=(module.json LICENSE README.md CHANGELOG.md assets lang scripts styles templates)
 for src in "${sources[@]}"; do
   if [[ ! -e "$src" ]]; then
     echo "package.sh: required source path missing: ${src}" >&2

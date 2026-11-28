@@ -42,7 +42,7 @@ package: check ## Gera dist/module.zip e dist/module.json validados para GitHub 
 bundle: check ## Gera o bundle limpo em dist/lorekeeper/ e dist/lorekeeper.zip
 	@rm -rf "$(BUNDLE_DIR)" "$(BUNDLE_ZIP)"
 	@mkdir -p "$(BUNDLE_DIR)"
-	@cp -R module.json README.md CHANGELOG.md assets lang scripts styles templates "$(BUNDLE_DIR)/"
+	@cp -R module.json LICENSE README.md CHANGELOG.md assets lang scripts styles templates "$(BUNDLE_DIR)/"
 	@cp module.json "$(DIST_DIR)/module.json"
 	@cd "$(DIST_DIR)" && zip -rq "$(FOUNDRY_MODULE).zip" "$(FOUNDRY_MODULE)"
 	@echo "Bundle pronto: $(BUNDLE_DIR) e $(BUNDLE_ZIP)"
