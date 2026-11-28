@@ -147,7 +147,7 @@ export function toEntryView(doc, { isGM, userLastRead }) {
     sort: Number(doc.sort ?? 0),
     revealed,
     unread,
-    flags: { ...flags, tabData },
+    flags: { ...flags, prepTags: isGM ? flags.prepTags : [], tabData },
     effectiveName: identity.name,
     effectiveSubtitle: identity.subtitle,
     effectiveImage: identity.image,
@@ -159,10 +159,10 @@ export function toEntryView(doc, { isGM, userLastRead }) {
 
 /**
  * Fetch all visible Lorekeeper entries for the current user.
- * @param {{ tab?: string, search?: string, filter?: string, prepTag?: string }} [opts]
+ * @param {{ tab?: string, search?: string, filter?: string, prepTag?: string, asPlayer?: boolean }} [opts]
  */
-export function getEntries({ tab, search = "", filter = "all", prepTag = "" } = {}) {
-  const isGM = Boolean(game.user?.isGM);
+export function getEntries({ tab, search = "", filter = "all", prepTag = "", asPlayer = false } = {}) {
+  const isGM = !asPlayer && Boolean(game.user?.isGM);
   const userLastRead = game.user?.getFlag(MODULE_ID, "lastRead") ?? {};
 
   const docs = game.journal.filter(doc => {
@@ -209,12 +209,13 @@ export function getEntries({ tab, search = "", filter = "all", prepTag = "" } = 
 /**
  * Fetch a single entry view by ID.
  * @param {string} entryId
+ * @param {{ asPlayer?: boolean }} [opts]
  */
-export function getEntryById(entryId) {
+export function getEntryById(entryId, { asPlayer = false } = {}) {
   if (!entryId) return null;
   const doc = game.journal.get(entryId);
   if (!doc || !isCodexJournal(doc)) return null;
-  const isGM = Boolean(game.user?.isGM);
+  const isGM = !asPlayer && Boolean(game.user?.isGM);
   if (!isGM && !isRevealedOwnership(doc)) return null;
   const userLastRead = game.user?.getFlag(MODULE_ID, "lastRead") ?? {};
   return toEntryView(doc, { isGM, userLastRead });
@@ -237,11 +238,12 @@ export function getAllPrepTags() {
 
 /**
  * Compute unread counts globally and per tab for the current user.
+ * @param {{ asPlayer?: boolean }} [opts]
  */
-export function getUnreadCounts() {
+export function getUnreadCounts({ asPlayer = false } = {}) {
   const byTab = Object.fromEntries(TABS.map(t => [t, 0]));
   let total = 0;
-  for (const entry of getEntries()) {
+  for (const entry of getEntries({ asPlayer })) {
     if (entry.unread) {
       byTab[entry.flags.tab] = (byTab[entry.flags.tab] ?? 0) + 1;
       total += 1;

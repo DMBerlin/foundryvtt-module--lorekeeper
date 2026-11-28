@@ -145,6 +145,7 @@
       "MoveUp": "Mover para cima",
       "MoveDown": "Mover para baixo",
       "SilentMode": "Modo Silencioso (sem toast ao revelar)",
+      "PlayerPreview": "Pré-visualizar como Jogador",
       "ToggleView": "Alternar Lista / Grade",
       "AddObjective": "Adicionar Objetivo",
       "AddTrait": "Adicionar Traço",
@@ -159,7 +160,8 @@
       "Locked": "Trancado",
       "FutureOverrides": "Evolução futura",
       "FutureOverridesHint": "Blocos trancados possuem alterações futuras de identidade (o cabeçalho exibe o último bloco revelado).",
-      "HasOverrides": "Altera identidade"
+      "HasOverrides": "Altera identidade",
+      "PlayerPreviewActive": "Modo Jogador"
     },
     "Empty": {
       "NoEntries": "Nenhuma entrada disponível nesta seção ainda.",

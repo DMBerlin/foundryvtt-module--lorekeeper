@@ -16,6 +16,21 @@
       </button>
     {{/if}}
 
+    {{#if isRealGM}}
+      <button
+        type="button"
+        class="lk-corner-btn {{#if playerPreview}}is-gold is-preview-active{{/if}}"
+        data-action="togglePlayerPreview"
+        title="{{lkLocalize 'LOREKEEPER.Actions.PlayerPreview'}}"
+        aria-pressed="{{playerPreview}}"
+      >
+        <i class="fa-solid {{#if playerPreview}}fa-user-check{{else}}fa-user{{/if}}"></i>
+        {{#if playerPreview}}
+          <span>{{lkLocalize "LOREKEEPER.Labels.PlayerPreviewActive"}}</span>
+        {{/if}}
+      </button>
+    {{/if}}
+
     <button
       type="button"
       class="lk-corner-btn {{#if searchOpen}}is-gold{{/if}}"

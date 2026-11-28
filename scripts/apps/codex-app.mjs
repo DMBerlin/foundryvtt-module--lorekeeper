@@ -48,6 +48,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       selectEntry: LorekeeperApp.#onSelectEntry,
       toggleSearch: LorekeeperApp.#onToggleSearch,
       toggleSilentMode: LorekeeperApp.#onToggleSilentMode,
+      togglePlayerPreview: LorekeeperApp.#onTogglePlayerPreview,
       newEntry: LorekeeperApp.#onNewEntry,
       editEntry: LorekeeperApp.#onEditEntry,
       deleteEntry: LorekeeperApp.#onDeleteEntry,
@@ -83,15 +84,23 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   searchQuery = "";
   searchOpen = false;
   silentMode = false;
+  playerPreview = false;
 
   #escHandler = null;
   #searchTimer = null;
+  #hasArtPillar = false;
+  #gmSelectedEntryId = null;
 
   /** Open directly to a specific tab and entry. */
   async openEntry(tab, entryId) {
     if (TABS.includes(tab)) this.activeTab = tab;
-    this.selectedEntryId = entryId ?? null;
-    if (entryId) await markEntryRead(entryId);
+    if (this.playerPreview) {
+      const visible = entryId ? getEntryById(entryId, { asPlayer: true }) : null;
+      this.selectedEntryId = visible?.id ?? null;
+    } else {
+      this.selectedEntryId = entryId ?? null;
+      if (entryId) await markEntryRead(entryId);
+    }
     await this.render({ force: true });
   }
 
@@ -107,7 +116,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const displayMode = game.settings.get(MODULE_ID, SETTINGS.DISPLAY_MODE) || DISPLAY_MODES.FULLSCREEN;
     this.element.dataset.theme = theme;
     this.element.dataset.displayMode = displayMode;
-    this.element.dataset.hasArt = String(ART_PILLAR_TABS.has(this.activeTab));
+    this.element.dataset.hasArt = String(this.#hasArtPillar);
+    this.element.dataset.playerPreview = String(this.playerPreview && Boolean(game.user?.isGM));
 
     const searchInput = this.element.querySelector("input[name='lk-search']");
     if (searchInput && !searchInput.dataset.bound) {
@@ -141,12 +151,16 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async _preparePartContext(partId, context) {
-    const isGM = Boolean(game.user?.isGM);
+    const isRealGM = Boolean(game.user?.isGM);
+    const isPlayerPreview = isRealGM && this.playerPreview;
+    const isGM = isRealGM && !isPlayerPreview;
 
     if (partId === "header") {
-      const unread = getUnreadCounts();
+      const unread = getUnreadCounts({ asPlayer: isPlayerPreview });
       return {
         isGM,
+        isRealGM,
+        playerPreview: isPlayerPreview,
         searchOpen: this.searchOpen || Boolean(this.searchQuery),
         searchQuery: this.searchQuery,
         silentMode: this.silentMode,
@@ -163,7 +177,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (partId === "sidebar") {
       const entries = getEntries({
         tab: this.activeTab,
-        search: this.searchQuery
+        search: this.searchQuery,
+        asPlayer: isPlayerPreview
       });
 
       if (this.selectedEntryId && !entries.some(e => e.id === this.selectedEntryId)) {
@@ -199,8 +214,10 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     if (partId === "detail") {
-      const entry = getEntryById(this.selectedEntryId);
-      const hasArtPillar = ART_PILLAR_TABS.has(this.activeTab);
+      const rawEntry = getEntryById(this.selectedEntryId, { asPlayer: isPlayerPreview });
+      const entry = rawEntry && rawEntry.flags.tab === this.activeTab ? rawEntry : null;
+      const hasArtPillar = ART_PILLAR_TABS.has(this.activeTab) || Boolean(entry?.effectiveImage);
+      this.#hasArtPillar = hasArtPillar;
       const base = {
         isGM,
         activeTab: this.activeTab,
@@ -209,7 +226,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
         tabIcon: TAB_ICONS[this.activeTab]
       };
 
-      if (!entry || entry.flags.tab !== this.activeTab) {
+      if (!entry) {
         return { ...base, entry: null };
       }
 
@@ -308,7 +325,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const entryId = target.dataset.entryId;
     if (!entryId) return;
     this.selectedEntryId = entryId;
-    await markEntryRead(entryId);
+    if (!this.playerPreview) await markEntryRead(entryId);
     await this.render({ parts: ["header", "sidebar", "detail"] });
   }
 
@@ -328,6 +345,24 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static #onToggleSilentMode() {
     this.silentMode = !this.silentMode;
     this.render({ parts: ["header"] });
+  }
+
+  static async #onTogglePlayerPreview() {
+    if (!game.user?.isGM) return;
+    if (!this.playerPreview) {
+      this.#gmSelectedEntryId = this.selectedEntryId;
+      this.playerPreview = true;
+    } else {
+      this.playerPreview = false;
+      if (this.#gmSelectedEntryId) {
+        const restored = getEntryById(this.#gmSelectedEntryId);
+        if (restored && restored.flags.tab === this.activeTab) {
+          this.selectedEntryId = restored.id;
+        }
+        this.#gmSelectedEntryId = null;
+      }
+    }
+    await this.render({ parts: ["header", "sidebar", "detail"] });
   }
 
   static #onNewEntry() {
@@ -381,11 +416,13 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static async #onMoveEntryUp(_ev, target) {
+    if (!game.user?.isGM) return;
     await reorderEntry(target.dataset.entryId, "up");
     await this.render({ parts: ["sidebar"] });
   }
 
   static async #onMoveEntryDown(_ev, target) {
+    if (!game.user?.isGM) return;
     await reorderEntry(target.dataset.entryId, "down");
     await this.render({ parts: ["sidebar"] });
   }
@@ -437,11 +474,13 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static async #onMoveBlockUp(_ev, target) {
+    if (!game.user?.isGM || !this.selectedEntryId) return;
     await reorderBlock(this.selectedEntryId, target.dataset.blockId, "up");
     await this.render({ parts: ["sidebar", "detail"] });
   }
 
   static async #onMoveBlockDown(_ev, target) {
+    if (!game.user?.isGM || !this.selectedEntryId) return;
     await reorderBlock(this.selectedEntryId, target.dataset.blockId, "down");
     await this.render({ parts: ["sidebar", "detail"] });
   }

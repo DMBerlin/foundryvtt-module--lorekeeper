@@ -145,6 +145,7 @@
       "MoveUp": "Move Up",
       "MoveDown": "Move Down",
       "SilentMode": "Silent Mode (no player toast on reveal)",
+      "PlayerPreview": "Preview as Player",
       "ToggleView": "Toggle List / Grid View",
       "AddObjective": "Add Objective",
       "AddTrait": "Add Trait",
@@ -159,7 +160,8 @@
       "Locked": "Locked",
       "FutureOverrides": "Future overrides",
       "FutureOverridesHint": "Locked blocks contain future identity overrides (header currently reflects the latest revealed block).",
-      "HasOverrides": "Updates identity"
+      "HasOverrides": "Updates identity",
+      "PlayerPreviewActive": "Player View"
     },
     "Empty": {
       "NoEntries": "No entries available in this section yet.",

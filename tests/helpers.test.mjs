@@ -75,7 +75,11 @@ test("matchesSearch searches metadata and stripped block HTML", () => {
   };
   assert.equal(matchesSearch(view, "dourada"), true);
   assert.equal(matchesSearch(view, "solaris"), true);
+  assert.equal(matchesSearch(view, "ep01"), true);
   assert.equal(matchesSearch(view, "inexistente"), false);
+
+  const playerView = { ...view, flags: { ...view.flags, prepTags: [] } };
+  assert.equal(matchesSearch(playerView, "ep01"), false);
 });
 
 test("normalizeEntryFlags sets clean tab defaults", () => {
