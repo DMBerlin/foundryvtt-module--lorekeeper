@@ -23,6 +23,46 @@ export function stripHtml(html) {
     .trim();
 }
 
+const SECTION_TAG = /<\/?section\b[^>]*>/gi;
+
+/**
+ * Remove unrevealed native secret blocks (`<section class="secret">` without
+ * `revealed`), including nested sections, mirroring `TextEditor.enrichHTML`
+ * with `secrets: false`. Used so player search only sees player-visible text.
+ * @param {string} html
+ * @returns {string}
+ */
+export function stripSecretSections(html) {
+  const source = String(html ?? "");
+  let out = "";
+  let cursor = 0;
+  let depth = 0;
+  let secretStart = -1;
+  let secretDepth = 0;
+  for (const match of source.matchAll(SECTION_TAG)) {
+    const tag = match[0];
+    const closing = tag.startsWith("</");
+    if (closing) {
+      depth = Math.max(0, depth - 1);
+      if (secretStart >= 0 && depth === secretDepth) {
+        cursor = match.index + tag.length;
+        secretStart = -1;
+      }
+      continue;
+    }
+    if (secretStart < 0) {
+      const classes = (/\bclass\s*=\s*["']([^"']*)["']/i.exec(tag)?.[1] ?? "").split(/\s+/);
+      if (classes.includes("secret") && !classes.includes("revealed")) {
+        out += source.slice(cursor, match.index);
+        secretStart = match.index;
+        secretDepth = depth;
+      }
+    }
+    depth += 1;
+  }
+  return secretStart >= 0 ? out : out + source.slice(cursor);
+}
+
 /**
  * Parse a comma-separated string or array into clean trimmed tags.
  * @param {string|string[]} raw
@@ -418,7 +458,7 @@ export function projectEntryView(raw, { isGM, readRevision = 0 }) {
           isNew: Boolean(isGM ? p.revealed : p.visible) && revealedAt > read,
           inGameDate: String(sys.inGameDate ?? ""),
           revealedAt,
-          content: String(sys.content ?? ""),
+          content: isGM ? String(sys.content ?? "") : stripSecretSections(sys.content),
           overrides: {
             name: text(sys.overrides?.name),
             subtitle: text(sys.overrides?.subtitle),

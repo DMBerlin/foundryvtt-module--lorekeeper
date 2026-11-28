@@ -12,7 +12,8 @@ import {
   resolveDefaultOwnership,
   resolveEffectiveIdentity,
   sortBlocks,
-  sortEntries
+  sortEntries,
+  stripSecretSections
 } from "../scripts/data/helpers.mjs";
 
 test("resolveEffectiveIdentity applies only revealed block overrides and flags locked future overrides", () => {
@@ -210,4 +211,20 @@ test("projectEntryView unread and isNew compare against the read revision", () =
   const seen = projectEntryView(rawQuest(), { isGM: false, readRevision: 2000 });
   assert.equal(seen.unread, false);
   assert.equal(seen.blocks[0].isNew, false);
+});
+
+test("stripSecretSections removes unrevealed native secrets, keeping revealed ones and nested markup", () => {
+  const html = '<p>a</p><section class="secret" id="s1"><p>x</p><section><p>y</p></section><p>z</p></section>'
+    + '<section class="secret revealed"><p>shown</p></section><section class="note"><p>b</p></section>';
+  assert.equal(stripSecretSections(html),
+    '<p>a</p><section class="secret revealed"><p>shown</p></section><section class="note"><p>b</p></section>');
+  assert.equal(stripSecretSections('<p>a</p><section class="secret"><p>open'), "<p>a</p>");
+  assert.equal(stripSecretSections("<p>plain</p>"), "<p>plain</p>");
+});
+
+test("player search never matches text inside unrevealed native secrets", () => {
+  const raw = rawQuest();
+  raw.pages[0].system.content = '<p>ok</p><section class="secret"><p>conspiração</p></section>';
+  assert.equal(matchesSearch(projectEntryView(raw, { isGM: false }), "conspiração"), false);
+  assert.equal(matchesSearch(projectEntryView(raw, { isGM: true }), "conspiração"), true);
 });

@@ -35,6 +35,7 @@ Não edite as seções de versão à mão.
 - Renderizações disparadas por hooks e o badge do botão de cena são agrupados (debounce), e o conteúdo dos blocos é enriquecido relativo à página (links relativos e segredos nativos).
 - Acessibilidade: itens do índice são botões reais, botões só com ícone têm `aria-label`/tooltip, foco visível e suporte a `prefers-reduced-motion`.
 - Camadas (z-index) do codex e do toast derivam das variáveis CSS do Foundry, mantendo janelas e notificações por cima.
+- A busca de jogadores não considera mais texto dentro de segredos nativos não revelados (section.secret).
 
 ### Security
 
