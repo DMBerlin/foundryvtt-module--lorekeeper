@@ -62,7 +62,7 @@ export class LorekeeperBlockPageSheet extends JournalEntryPageHandlebarsSheet {
   #onSecretChange(event) {
     if (!this.isView || !foundry.utils.isElementInstanceOf(event.target, foundry.applications.elements.HTMLSecretBlockElement)) return false;
     event.stopPropagation();
-    toggleBlockSecret(this.page, event.target)
+    toggleBlockSecret(this.page, event.target.secret?.id)
       .catch(err => console.error(`${MODULE_ID} | Failed to toggle secret`, err));
     return true;
   }

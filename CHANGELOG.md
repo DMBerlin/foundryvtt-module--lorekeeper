@@ -42,7 +42,7 @@ Não edite as seções de versão à mão.
 - ESC não fecha mais o Codex enquanto houver posicionamento de token/região ou planejamento de movimento em andamento; o núcleo cancela essas ações primeiro.
 - Acessibilidade: o foco do teclado é preservado ao trocar de aba/entrada e volta à lupa ao fechar a busca; o status dos objetivos é anunciado a leitores de tela.
 - Segredos nativos (Secret) podem ser revelados/ocultados pelo Mestre no Codex e no journal nativo, salvando em system.content; a remoção de segredos para jogadores usa o DOM e ignora atributos como data-class.
-- Revelações da mesma entrada são serializadas e a revisão da entrada nunca regride; editar uma entrada não reescreve mais lastRevealedAt.
+- Alterações de uma mesma entrada feitas pelo mesmo cliente de Mestre (revelações, segredos, objetivos, traços, edições) são serializadas e não se sobrescrevem; a revisão calculada nesse cliente não regride, e editar uma entrada não reescreve mais lastRevealedAt.
 - openEntry limpa a busca ativa para sempre exibir a entrada alvo, e o foco do teclado é mantido ao alternar objetivos e traços.
 - No modo overlay, ESC deixa o núcleo soltar objetos controlados no canvas antes de fechar o Codex.
 

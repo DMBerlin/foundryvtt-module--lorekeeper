@@ -144,7 +144,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if (!foundry.utils.isElementInstanceOf(event.target, foundry.applications.elements.HTMLSecretBlockElement)) return;
       const blockId = event.target.closest("article[data-block-id]")?.dataset.blockId;
       const page = game.journal.get(this.selectedEntryId)?.pages.get(blockId);
-      toggleBlockSecret(page, event.target)
+      toggleBlockSecret(page, event.target.secret?.id)
         .catch(err => console.error(`${MODULE_ID} | Failed to toggle secret`, err));
     });
   }

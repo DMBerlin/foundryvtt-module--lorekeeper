@@ -16,7 +16,8 @@ import {
   projectEntryView,
   resolveDefaultOwnership,
   sortBlocks,
-  sortEntries
+  sortEntries,
+  toggleSecretSection
 } from "./helpers.mjs";
 import { emitRevealNotification } from "../socket.mjs";
 import { localize } from "../i18n.mjs";
@@ -268,6 +269,10 @@ export async function createEntry(tab, data) {
  */
 export async function updateEntry(entryId, data) {
   if (!game.user?.isGM) throw new Error("Only GMs can update Lorekeeper entries.");
+  return withEntryLock(entryId, () => writeEntry(entryId, data));
+}
+
+async function writeEntry(entryId, data) {
   const doc = game.journal.get(entryId);
   if (!doc) return null;
   const current = doc.flags[MODULE_ID] ?? {};
@@ -291,11 +296,14 @@ export async function deleteEntry(entryId) {
   if (doc) await doc.delete();
 }
 
-/** Pending reveal chain per entry, so revisions are computed after the previous reveal commits. */
+/**
+ * Pending write chain per entry. Every read-modify-write of an entry or its blocks runs
+ * here, so it reads the state left by the previous write instead of a stale snapshot.
+ */
 const entryLocks = new Map();
 
 /**
- * Run reveal writes for one entry sequentially on this client.
+ * Run writes for one entry sequentially on this client.
  * @template T
  * @param {string} entryId
  * @param {() => Promise<T>} task
@@ -314,13 +322,15 @@ function withEntryLock(entryId, task) {
  * Toggle a native secret (`<section class="secret">`) inside a block's `system.content` (GM only).
  * Core journal handlers write `text.content`, which `lorekeeper.block` pages do not have.
  * @param {JournalEntryPage} page
- * @param {HTMLElement} secretBlock  The `<secret-block>` element that dispatched the toggle.
+ * @param {string} secretId  The id of the secret section to toggle.
  */
-export async function toggleBlockSecret(page, secretBlock) {
-  if (!game.user?.isGM || page?.type !== BLOCK_PAGE_TYPE || !secretBlock?.secret?.id) return;
-  const content = String(page.system.content ?? "");
-  const modified = secretBlock.toggleRevealed(content);
-  if (modified !== content) await page.update({ "system.content": modified });
+export async function toggleBlockSecret(page, secretId) {
+  if (!game.user?.isGM || page?.type !== BLOCK_PAGE_TYPE || !secretId || !page.parent) return;
+  return withEntryLock(page.parent.id, async () => {
+    const content = String(page.system.content ?? "");
+    const modified = toggleSecretSection(content, secretId);
+    if (modified !== content) await page.update({ "system.content": modified });
+  });
 }
 
 /**
@@ -417,6 +427,10 @@ export async function createBlock(entryId, data) {
  */
 export async function updateBlock(entryId, blockId, data) {
   if (!game.user?.isGM) return null;
+  return withEntryLock(entryId, () => writeBlock(entryId, blockId, data));
+}
+
+async function writeBlock(entryId, blockId, data) {
   const doc = game.journal.get(entryId);
   const page = doc?.pages.get(blockId);
   if (!page) return null;
@@ -513,6 +527,10 @@ export async function reorderBlock(entryId, blockId, direction) {
  */
 export async function cycleQuestObjective(entryId, objectiveId) {
   if (!game.user?.isGM) return;
+  return withEntryLock(entryId, () => cycleObjective(entryId, objectiveId));
+}
+
+async function cycleObjective(entryId, objectiveId) {
   const doc = game.journal.get(entryId);
   if (!doc) return;
   const objectives = normalizeSubItems(doc.flags[MODULE_ID]?.tabData?.objectives, "objectives");
@@ -531,6 +549,10 @@ export async function cycleQuestObjective(entryId, objectiveId) {
  */
 export async function toggleSubItemRevealed(entryId, listKey, itemId) {
   if (!game.user?.isGM) return;
+  return withEntryLock(entryId, () => toggleSubItem(entryId, listKey, itemId));
+}
+
+async function toggleSubItem(entryId, listKey, itemId) {
   const doc = game.journal.get(entryId);
   if (!doc) return;
   if (listKey !== "objectives" && listKey !== "traits") return;

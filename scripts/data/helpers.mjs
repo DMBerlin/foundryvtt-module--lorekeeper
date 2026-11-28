@@ -249,6 +249,26 @@ export function nextRevision(previous, now = Date.now()) {
 }
 
 /**
+ * Toggle the revealed state of the native secret `id` in stored HTML, deciding from the
+ * stored markup (not a possibly stale rendered element). Mirrors core's rewritten tag.
+ * @param {string} content
+ * @param {string} id
+ * @returns {string} The content unchanged when no secret section has that id.
+ */
+export function toggleSecretSection(content, id) {
+  const html = String(content ?? "");
+  if (!id) return html;
+  const escaped = String(id).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const tag = new RegExp(`<section\\b[^>]*\\sid\\s*=\\s*["']${escaped}["'][^>]*>`, "i");
+  return html.replace(tag, match => {
+    const classes = /\sclass\s*=\s*["']([^"']*)["']/i.exec(match)?.[1].split(/\s+/) ?? [];
+    if (!classes.includes("secret")) return match;
+    const revealed = classes.includes("revealed");
+    return `<section class="secret${revealed ? "" : " revealed"}" id="${id}">`;
+  });
+}
+
+/**
  * Entry revision to commit for a block revealed with `candidate`, never moving
  * backwards past `current` (another reveal may have committed in between).
  * @param {number} candidate

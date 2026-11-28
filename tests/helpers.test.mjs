@@ -14,7 +14,8 @@ import {
   resolveEffectiveIdentity,
   sortBlocks,
   sortEntries,
-  stripSecretSections
+  stripSecretSections,
+  toggleSecretSection
 } from "../scripts/data/helpers.mjs";
 import { themeRegistry } from "../scripts/themes/registry.mjs";
 
@@ -256,4 +257,15 @@ test("advanceRevision never moves an entry revision backwards", () => {
   assert.equal(advanceRevision(200, 100), 200);
   assert.equal(advanceRevision(100, 101), 102);
   assert.equal(advanceRevision(100, 100), 101);
+});
+
+test("toggleSecretSection flips only the targeted secret, from the stored markup", () => {
+  const html = '<section class="secret" id="secret-a"><p>a</p></section><section class="secret revealed" id="secret-b"><p>b</p></section>';
+  const once = toggleSecretSection(html, "secret-a");
+  assert.match(once, /<section class="secret revealed" id="secret-a">/);
+  assert.match(once, /<section class="secret revealed" id="secret-b">/);
+  assert.equal(toggleSecretSection(once, "secret-a"), html);
+  assert.match(toggleSecretSection(html, "secret-b"), /<section class="secret" id="secret-b">/);
+  assert.equal(toggleSecretSection(html, "secret-zzz"), html);
+  assert.equal(toggleSecretSection('<section class="note" id="x"></section>', "x"), '<section class="note" id="x"></section>');
 });
