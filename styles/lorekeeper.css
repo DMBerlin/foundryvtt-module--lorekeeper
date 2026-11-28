@@ -4,7 +4,7 @@
   position: fixed;
   z-index: 90;
   display: grid;
-  grid-template-rows: 112px 1fr;
+  grid-template-rows: 132px 1fr;
   grid-template-columns: minmax(1.5rem, 1fr) 215px minmax(0, 980px) minmax(1.5rem, 1fr);
   grid-template-areas:
     "header header header header"
@@ -15,8 +15,23 @@
   font-family: var(--lk-font-body);
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 800'%3E%3Cg fill='none' stroke='%23e8d8c0' stroke-opacity='0.06' stroke-width='1.2'%3E%3Ccircle cx='400' cy='400' r='340'/%3E%3Ccircle cx='400' cy='400' r='324' stroke-dasharray='4 8'/%3E%3Ccircle cx='400' cy='400' r='240'/%3E%3Ccircle cx='400' cy='400' r='150'/%3E%3Cpolygon points='400,60 740,400 400,740 60,400'/%3E%3Cpolygon points='160,160 640,160 640,640 160,640'/%3E%3Cline x1='400' y1='40' x2='400' y2='760'/%3E%3Cline x1='40' y1='400' x2='760' y2='400'/%3E%3C/g%3E%3C/svg%3E") center 54% / 680px 680px no-repeat,
-    radial-gradient(ellipse at 50% 10%, transparent 45%, rgba(0, 0, 0, 0.52) 100%),
+    radial-gradient(ellipse 75% 45% at 24% 12%, rgba(255, 244, 230, 0.045) 0%, transparent 65%),
+    radial-gradient(ellipse 55% 40% at 78% 82%, rgba(255, 236, 214, 0.025) 0%, transparent 60%),
+    linear-gradient(128deg, transparent 28%, rgba(255, 245, 234, 0.022) 48%, transparent 64%),
+    radial-gradient(ellipse at 50% 10%, transparent 45%, rgba(0, 0, 0, 0.54) 100%),
     linear-gradient(180deg, var(--lk-bg-top) 0%, var(--lk-bg-mid) 58%, var(--lk-bg-bottom) 100%);
+}
+
+#lorekeeper-codex.lorekeeper-app::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.055;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23s)'/%3E%3C/svg%3E");
+  background-size: 240px 240px;
 }
 
 #lorekeeper-codex.lorekeeper-app[data-display-mode="fullscreen"] {
@@ -45,15 +60,16 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-bottom: 1.1rem;
+  padding-bottom: 0.95rem;
   background: transparent;
   border: none;
 }
 
 .lk-corner-left {
   position: absolute;
-  top: 1.35rem;
+  top: 0.85rem;
   left: 2rem;
+  z-index: 4;
   height: 30px;
   display: flex;
   align-items: center;
@@ -62,8 +78,9 @@
 
 .lk-corner-right {
   position: absolute;
-  top: 1.35rem;
+  top: 0.85rem;
   right: 2rem;
+  z-index: 4;
   height: 30px;
   display: flex;
   align-items: center;
@@ -99,6 +116,13 @@
   color: var(--lk-accent);
 }
 
+.lk-corner-btn.is-preview-active {
+  padding: 0 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--lk-accent) 45%, transparent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--lk-accent) 12%, transparent);
+}
+
 .lk-exit-btn i {
   font-size: 1rem;
 }
@@ -129,7 +153,7 @@
 .lk-icon-nav {
   display: flex;
   align-items: center;
-  gap: 3rem;
+  gap: 3.5rem;
 }
 
 .lk-icon-tab {
@@ -137,13 +161,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: 58px;
+  height: 58px;
   padding: 0;
   background: transparent;
   border: none;
   color: var(--lk-icon-inactive);
-  font-size: 1.85rem;
+  font-size: 2.3rem;
   cursor: pointer;
   transition: color 0.2s ease, filter 0.2s ease, transform 0.2s ease;
 }
@@ -160,10 +184,10 @@
 
 .lk-tab-dot {
   position: absolute;
-  top: 4px;
-  right: 2px;
-  width: 8px;
-  height: 8px;
+  top: 5px;
+  right: 3px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--lk-accent);
   box-shadow: 0 0 8px var(--lk-accent);
@@ -172,10 +196,12 @@
 /* Left Floating Grouped Index (Ember-style, zero chrome) */
 .lk-sidebar {
   grid-area: sidebar;
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding-top: 1rem;
+  padding-top: 1.85rem;
   background: transparent;
   border: none;
 }
@@ -305,6 +331,8 @@
 /* Detail Container: invariant 2-track grid so left index & reading column NEVER shift across tabs */
 .lk-detail-layout {
   grid-area: detail;
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
   column-gap: 2.25rem;
@@ -316,22 +344,30 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding-top: 0.45rem;
+  padding-top: 1.35rem;
 }
 
 .lk-page-head {
   flex-shrink: 0;
-  margin-bottom: 1.05rem;
+  margin-bottom: 1.85rem;
 }
 
 .lk-page-title-row {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.lk-page-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex-shrink: 0;
 }
 
 .lk-page-title-icon {
-  font-size: 1.35rem;
+  font-size: 1.5rem;
   color: var(--lk-text-primary);
   opacity: 0.9;
 }
@@ -339,7 +375,7 @@
 .lk-page-title {
   margin: 0;
   font-family: var(--lk-font-display);
-  font-size: 1.75rem;
+  font-size: clamp(1.2rem, 2.2vw, 1.75rem);
   font-weight: 500;
   letter-spacing: 0.24em;
   text-transform: uppercase;
@@ -350,8 +386,34 @@
 
 .lk-ornament-rule {
   flex: 1;
-  height: 12px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 12' preserveAspectRatio='none'%3E%3Cpath d='M0 6 L12 2 L24 6 L12 10 Z' fill='none' stroke='%23e8dcc8' stroke-opacity='0.65' stroke-width='1.1'/%3E%3Cline x1='24' y1='6' x2='400' y2='6' stroke='%23e8dcc8' stroke-opacity='0.35' stroke-width='1'/%3E%3C/svg%3E") left center / 100% 12px no-repeat;
+  min-width: 20px;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lk-ornament-rule::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border: 1px solid var(--lk-border-strong);
+  transform: rotate(45deg);
+}
+
+.lk-ornament-rule::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--lk-border-strong), transparent);
+}
+
+.lk-ornament-rule.is-left {
+  flex-direction: row-reverse;
+}
+
+.lk-ornament-rule.is-left::after {
+  background: linear-gradient(270deg, var(--lk-border-strong), transparent);
 }
 
 /* Scrollable Reading Flow + Thin Ember Scrollbar */
@@ -615,13 +677,13 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding-top: 1.5rem;
+  padding-top: 2.25rem;
   min-height: 0;
 }
 
 .lk-art-column-backdrop {
   position: absolute;
-  top: -112px;
+  top: -132px;
   bottom: 0;
   left: 50%;
   transform: translateX(-50%);
@@ -753,6 +815,10 @@
   gap: 0.75rem;
 }
 
+.lk-form-grid .lk-form-row {
+  justify-content: flex-end;
+}
+
 .lk-form-row {
   display: flex;
   flex-direction: column;
@@ -779,11 +845,26 @@
 
 .lk-file-input {
   display: flex;
+  align-items: stretch;
   gap: 0.35rem;
 }
 
 .lk-file-input input {
   flex: 1;
+  min-width: 0;
+}
+
+.lk-file-input .lk-btn {
+  flex: 0 0 auto;
+  height: var(--input-height, 2rem);
+  min-height: var(--input-height, 2rem);
+  padding: 0 0.7rem;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+.lk-file-input .lk-btn i {
+  margin: 0;
 }
 
 .lk-btn {
@@ -844,11 +925,25 @@
 }
 
 .lk-subitem-row input[data-field="text"] {
-  flex: 1;
+  flex: 1 1 0%;
+  min-width: 0;
+  width: auto;
+}
+
+.lk-subitem-row select[data-field="status"] {
+  flex: 0 0 125px;
+  width: 125px;
 }
 
 .lk-trait-label-input {
+  flex: 0 1 150px;
+  min-width: 90px;
   width: 150px;
+}
+
+.lk-subitem-row .lk-inline-check,
+.lk-subitem-row .lk-mini-btn {
+  flex-shrink: 0;
 }
 
 .lk-inline-check {
@@ -869,6 +964,10 @@
   border: 1px solid var(--lk-border);
   border-radius: 3px;
   background: rgba(0, 0, 0, 0.3);
+}
+
+.lorekeeper-editor prose-mirror .editor-content {
+  padding: 0.5rem 0.65rem;
 }
 
 .lk-overrides-details {

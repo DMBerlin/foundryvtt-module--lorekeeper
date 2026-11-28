@@ -2,9 +2,12 @@
   <main class="lk-detail">
     <div class="lk-page-head">
       <div class="lk-page-title-row">
-        <i class="{{tabIcon}} lk-page-title-icon"></i>
-        <h1 class="lk-page-title">{{tabTitle}}</h1>
-        <span class="lk-ornament-rule" aria-hidden="true"></span>
+        <span class="lk-ornament-rule is-left" aria-hidden="true"></span>
+        <span class="lk-page-title-group">
+          <i class="{{tabIcon}} lk-page-title-icon"></i>
+          <h1 class="lk-page-title">{{tabTitle}}</h1>
+        </span>
+        <span class="lk-ornament-rule is-right" aria-hidden="true"></span>
       </div>
     </div>
 
@@ -61,7 +64,7 @@
               <ul class="lk-objectives">
                 {{#each entry.flags.tabData.objectives}}
                   <li class="lk-objective is-{{status}} {{#unless revealed}}is-hidden{{/unless}}">
-                    {{#if ../../isGM}}
+                    {{#if @root.isGM}}
                       <button type="button" class="lk-obj-check" data-action="cycleObjective" data-item-id="{{id}}" title="{{lkLocalize 'LOREKEEPER.Actions.CycleObjective'}}">
                         <i class="fa-solid {{#if (eq status 'completed')}}fa-square-check{{else if (eq status 'failed')}}fa-square-xmark{{else}}fa-square{{/if}}"></i>
                       </button>
@@ -71,7 +74,7 @@
                       </span>
                     {{/if}}
                     <span class="lk-obj-text">{{text}}</span>
-                    {{#if ../../isGM}}
+                    {{#if @root.isGM}}
                       <button type="button" class="lk-ghost-btn" data-action="toggleObjectiveReveal" data-item-id="{{id}}">
                         <i class="fa-solid {{#if revealed}}fa-eye{{else}}fa-eye-slash{{/if}}"></i>
                       </button>
@@ -94,7 +97,7 @@
                       {{#if label}}<strong class="lk-trait-label">{{label}}</strong>{{/if}}
                       <span>{{text}}</span>
                     </div>
-                    {{#if ../../isGM}}
+                    {{#if @root.isGM}}
                       <button type="button" class="lk-ghost-btn" data-action="toggleTraitReveal" data-item-id="{{id}}">
                         <i class="fa-solid {{#if revealed}}fa-eye{{else}}fa-eye-slash{{/if}}"></i>
                       </button>
