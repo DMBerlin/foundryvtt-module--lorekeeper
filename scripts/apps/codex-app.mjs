@@ -1,5 +1,4 @@
 import {
-  DEFAULT_THEME_ID,
   DISPLAY_MODES,
   MODULE_ID,
   SETTINGS,
@@ -24,13 +23,25 @@ import {
 import { LorekeeperEntryEditor } from "./entry-editor.mjs";
 import { LorekeeperBlockEditor } from "./block-editor.mjs";
 import { format, hasKey, localize } from "../i18n.mjs";
+import { applyTheme } from "../themes/registry.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const ART_PILLAR_TABS = new Set(["discoveries", "threats", "characters"]);
 
-function enrichHtml(html) {
-  const impl = foundry.applications?.ux?.TextEditor?.implementation ?? globalThis.TextEditor;
-  return impl.enrichHTML(String(html ?? ""), { async: true });
+const ALL_PARTS = ["header", "sidebar", "detail"];
+const REFRESH_DEBOUNCE_MS = 50;
+
+/**
+ * Enrich block HTML relative to its page so relative links and secrets resolve natively.
+ * @param {string} html
+ * @param {JournalEntryPage|null} page
+ * @param {boolean} showSecrets
+ */
+function enrichHtml(html, page, showSecrets) {
+  return foundry.applications.ux.TextEditor.implementation.enrichHTML(String(html ?? ""), {
+    relativeTo: page ?? undefined,
+    secrets: showSecrets
+  });
 }
 
 export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
@@ -86,68 +97,83 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   silentMode = false;
   playerPreview = false;
 
-  #escHandler = null;
   #searchTimer = null;
   #hasArtPillar = false;
   #gmSelectedEntryId = null;
+  /** Entry shown in the detail pane that should be marked read once rendered. */
+  #pendingReadId = null;
+
+  /** Coalesce bursts of document hooks (batch updates, reveals) into one render. */
+  #debouncedRefresh = foundry.utils.debounce(() => {
+    if (this.rendered) this.render({ parts: ALL_PARTS });
+  }, REFRESH_DEBOUNCE_MS);
 
   /** Open directly to a specific tab and entry. */
   async openEntry(tab, entryId) {
     if (TABS.includes(tab)) this.activeTab = tab;
-    if (this.playerPreview) {
-      const visible = entryId ? getEntryById(entryId, { asPlayer: true }) : null;
-      this.selectedEntryId = visible?.id ?? null;
-    } else {
-      this.selectedEntryId = entryId ?? null;
-      if (entryId) await markEntryRead(entryId);
-    }
+    const visible = entryId ? getEntryById(entryId, { asPlayer: this.playerPreview }) : null;
+    this.selectedEntryId = visible?.id ?? null;
     await this.render({ force: true });
   }
 
   /** Refresh open UI when underlying JournalEntry / Page documents change. */
   refreshFromHook() {
-    if (!this.rendered) return;
-    this.render({ parts: ["header", "sidebar", "detail"] });
+    if (this.rendered) this.#debouncedRefresh();
   }
 
   _onRender(context, options) {
     super._onRender(context, options);
-    const theme = game.settings.get(MODULE_ID, SETTINGS.THEME) || DEFAULT_THEME_ID;
+    applyTheme(this.element);
     const displayMode = game.settings.get(MODULE_ID, SETTINGS.DISPLAY_MODE) || DISPLAY_MODES.FULLSCREEN;
-    this.element.dataset.theme = theme;
     this.element.dataset.displayMode = displayMode;
     this.element.dataset.hasArt = String(this.#hasArtPillar);
     this.element.dataset.playerPreview = String(this.playerPreview && Boolean(game.user?.isGM));
 
-    const searchInput = this.element.querySelector("input[name='lk-search']");
-    if (searchInput && !searchInput.dataset.bound) {
-      searchInput.dataset.bound = "1";
-      searchInput.addEventListener("input", ev => {
-        window.clearTimeout(this.#searchTimer);
-        this.#searchTimer = window.setTimeout(() => {
-          this.searchQuery = ev.target.value;
-          this.render({ parts: ["sidebar", "detail"] });
-        }, 180);
-      });
-    }
-
-    if (!this.#escHandler) {
-      this.#escHandler = ev => {
-        if (ev.key === "Escape" && this.rendered) {
-          const openDialogs = document.querySelectorAll(".lorekeeper-editor");
-          if (openDialogs.length === 0) this.close();
-        }
-      };
-      window.addEventListener("keydown", this.#escHandler);
-    }
+    if (options.parts?.includes("header")) this.#bindSearchInput();
+    if (options.parts?.includes("detail")) this.#markDisplayedEntryRead();
   }
 
-  async _onClose(options) {
-    if (this.#escHandler) {
-      window.removeEventListener("keydown", this.#escHandler);
-      this.#escHandler = null;
-    }
-    return super._onClose(options);
+  /**
+   * Mark the entry currently on screen as read. Runs after the detail renders so
+   * the "new" markers stay visible for this viewing; only header and sidebar refresh.
+   */
+  #markDisplayedEntryRead() {
+    const entryId = this.#pendingReadId;
+    this.#pendingReadId = null;
+    if (!entryId) return;
+    markEntryRead(entryId)
+      .then(changed => {
+        if (changed && this.rendered) this.render({ parts: ["header", "sidebar"] });
+      })
+      .catch(err => console.error(`${MODULE_ID} | Failed to mark entry read`, err));
+  }
+
+  #bindSearchInput() {
+    const input = this.element.querySelector("input[name='lk-search']");
+    if (!input) return;
+    input.addEventListener("input", ev => {
+      window.clearTimeout(this.#searchTimer);
+      this.#searchTimer = window.setTimeout(() => {
+        this.searchQuery = ev.target.value;
+        this.render({ parts: ["sidebar", "detail"] });
+      }, 180);
+    });
+    // Foundry skips keybindings while an input has focus, so ESC is handled here.
+    input.addEventListener("keydown", ev => {
+      if (ev.key !== "Escape") return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      window.clearTimeout(this.#searchTimer);
+      this.searchOpen = false;
+      this.searchQuery = "";
+      this.render({ parts: ALL_PARTS });
+    });
+  }
+
+  _onClose(options) {
+    window.clearTimeout(this.#searchTimer);
+    this.#pendingReadId = null;
+    super._onClose(options);
   }
 
   async _preparePartContext(partId, context) {
@@ -226,15 +252,20 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       };
 
       if (!entry) {
+        this.#pendingReadId = null;
         return { ...base, entry: null };
       }
 
+      const hasNews = entry.unread || entry.blocks.some(b => b.isNew);
+      this.#pendingReadId = !isPlayerPreview && hasNews ? entry.id : null;
+
+      const doc = game.journal.get(entry.id);
       const enrichedBlocks = await Promise.all(
         entry.blocks.map(async (block, idx) => ({
           ...block,
           isFirst: idx === 0,
           isLast: idx === entry.blocks.length - 1,
-          enrichedContent: await enrichHtml(block.content),
+          enrichedContent: await enrichHtml(block.content, doc?.pages.get(block.id), isGM),
           hasOverrides: Boolean(
             block.overrides.name ||
             block.overrides.subtitle ||
@@ -317,22 +348,21 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!TABS.includes(tab) || tab === this.activeTab) return;
     this.activeTab = tab;
     this.selectedEntryId = null;
-    await this.render({ parts: ["header", "sidebar", "detail"] });
+    await this.render({ parts: ALL_PARTS });
   }
 
   static async #onSelectEntry(_ev, target) {
     const entryId = target.dataset.entryId;
     if (!entryId) return;
     this.selectedEntryId = entryId;
-    if (!this.playerPreview) await markEntryRead(entryId);
-    await this.render({ parts: ["header", "sidebar", "detail"] });
+    await this.render({ parts: ALL_PARTS });
   }
 
   static async #onToggleSearch() {
     this.searchOpen = !this.searchOpen;
     if (!this.searchOpen && this.searchQuery) {
       this.searchQuery = "";
-      await this.render({ parts: ["header", "sidebar", "detail"] });
+      await this.render({ parts: ALL_PARTS });
       return;
     }
     await this.render({ parts: ["header"] });
@@ -361,16 +391,16 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
         this.#gmSelectedEntryId = null;
       }
     }
-    await this.render({ parts: ["header", "sidebar", "detail"] });
+    await this.render({ parts: ALL_PARTS });
   }
 
   static #onNewEntry() {
     if (!game.user?.isGM) return;
-    LorekeeperEntryEditor.openSingleton({
+    LorekeeperEntryEditor.open({
       tab: this.activeTab,
       onSaved: entry => {
         this.selectedEntryId = entry.id;
-        this.render({ parts: ["header", "sidebar", "detail"] });
+        this.render({ parts: ALL_PARTS });
       }
     });
   }
@@ -379,10 +409,10 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!game.user?.isGM) return;
     const entryId = target.dataset.entryId || this.selectedEntryId;
     if (!entryId) return;
-    LorekeeperEntryEditor.openSingleton({
+    LorekeeperEntryEditor.open({
       entryId,
       tab: this.activeTab,
-      onSaved: () => this.render({ parts: ["header", "sidebar", "detail"] })
+      onSaved: () => this.render({ parts: ALL_PARTS })
     });
   }
 
@@ -402,7 +432,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     await deleteEntry(entryId);
     if (this.selectedEntryId === entryId) this.selectedEntryId = null;
-    await this.render({ parts: ["header", "sidebar", "detail"] });
+    await this.render({ parts: ALL_PARTS });
   }
 
   static async #onToggleRevealEntry(_ev, target) {
@@ -411,7 +441,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const entry = getEntryById(entryId);
     if (!entry) return;
     await setEntryRevealed(entryId, !entry.revealed, { silent: this.silentMode });
-    await this.render({ parts: ["header", "sidebar", "detail"] });
+    await this.render({ parts: ALL_PARTS });
   }
 
   static async #onMoveEntryUp(_ev, target) {
@@ -428,7 +458,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #onNewBlock() {
     if (!game.user?.isGM || !this.selectedEntryId) return;
-    LorekeeperBlockEditor.openSingleton({
+    LorekeeperBlockEditor.open({
       entryId: this.selectedEntryId,
       onSaved: () => this.render({ parts: ["sidebar", "detail"] })
     });
@@ -438,7 +468,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!game.user?.isGM || !this.selectedEntryId) return;
     const blockId = target.dataset.blockId;
     if (!blockId) return;
-    LorekeeperBlockEditor.openSingleton({
+    LorekeeperBlockEditor.open({
       entryId: this.selectedEntryId,
       blockId,
       onSaved: () => this.render({ parts: ["sidebar", "detail"] })
@@ -469,7 +499,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     await setBlockRevealed(this.selectedEntryId, blockId, !block.revealed, {
       silent: this.silentMode
     });
-    await this.render({ parts: ["header", "sidebar", "detail"] });
+    await this.render({ parts: ALL_PARTS });
   }
 
   static async #onMoveBlockUp(_ev, target) {

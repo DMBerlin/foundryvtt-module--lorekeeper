@@ -19,6 +19,7 @@ Não edite as seções de versão à mão.
 
 - `make check` agora usa `tools/check.mjs` (Node) para validar arquivos declarados no manifesto, chaves i18n usadas em código e templates referenciados.
 - Campos de imagem usam o `<file-picker>` nativo do Foundry, e os editores compartilham uma base singleton que libera a janela se a renderização falhar.
+- Botão de cena usa apenas `onChange` no formato de controles do v14, e a versão no log vem do manifesto.
 
 ### Fixed
 
@@ -29,6 +30,8 @@ Não edite as seções de versão à mão.
 - O som de descoberta usa o contexto de áudio de interface do Foundry e respeita o volume de interface.
 - Temas registrados só com `variables` herdam os tokens do `clay-ember`; variáveis fora de `--lk-*` são ignoradas e temas desconhecidos caem no padrão.
 - Editores de entrada e bloco preservam campos não salvos ao adicionar/remover objetivos ou traços, e não apagam mais overrides de imagem.
+- Esc agora é uma keybinding configurável que fecha o codex sem abrir o menu principal do Foundry junto, e na busca apenas limpa/fecha o campo.
+- Renderizações disparadas por hooks e o badge do botão de cena são agrupados (debounce), e o conteúdo dos blocos é enriquecido relativo à página (links relativos e segredos nativos).
 
 ### Security
 

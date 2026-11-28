@@ -8,6 +8,7 @@ import {
 } from "./constants.mjs";
 import { LorekeeperBlockModel } from "./data/block-model.mjs";
 import {
+  getEntryById,
   getRootFolderId,
   getUnreadCounts,
   isCodexJournal
@@ -32,13 +33,46 @@ export function toggleLorekeeper() {
   else app.render({ force: true });
 }
 
-function updateControlBadge() {
+/**
+ * Whether a framed window in the main browser window is open that the core
+ * "dismiss" keybinding would close first. Mirrors ClientKeybindings#closeApplications.
+ */
+function hasDismissableWindow() {
+  if (Object.keys(ui.windows ?? {}).length) return true;
+  const CameraPopout = foundry.applications.apps.av?.CameraPopout;
+  for (const app of foundry.applications.instances.values()) {
+    if (!app.hasFrame || !app.rendered) continue;
+    if (CameraPopout && app instanceof CameraPopout) continue;
+    if (app.window?.windowId === app.id) continue;
+    if (app.element?.ownerDocument.defaultView !== window) continue;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * ESC closes the codex, but only when the core dismiss handler would otherwise
+ * fall through to opening the main menu (no drag, menu, context menu, tour or window).
+ * @param {KeyboardEventContext} context
+ */
+function onDismissCodex(context) {
+  if (!appInstance?.rendered) return false;
+  if ((context?.event?.view ?? window) !== window) return false;
+  if (canvas?.currentMouseManager || ui.menu?.rendered || ui.context?.element) return false;
+  if (foundry.nue?.Tour?.tourInProgress || hasDismissableWindow()) return false;
+  appInstance.close();
+  return true;
+}
+
+function renderControlBadge() {
   const btn = document.querySelector("[data-tool='lorekeeper']");
   if (!btn) return;
   const { total } = getUnreadCounts();
   btn.classList.toggle("has-unread", total > 0);
   btn.dataset.unreadCount = total > 0 ? String(total) : "";
 }
+
+const updateControlBadge = foundry.utils.debounce(renderControlBadge, 50);
 
 Hooks.once("init", () => {
   // Register custom JournalEntryPage subtype DataModel and its native journal sheet
@@ -129,6 +163,13 @@ Hooks.once("init", () => {
     }
   });
 
+  game.keybindings.register(MODULE_ID, "closeCodex", {
+    name: "LOREKEEPER.Controls.Close",
+    editable: [{ key: "Escape" }],
+    precedence: CONST.KEYBINDING_PRECEDENCE.PRIORITY,
+    onDown: onDismissCodex
+  });
+
   // Expose public module API
   const mod = game.modules.get(MODULE_ID);
   if (mod) {
@@ -143,35 +184,26 @@ Hooks.once("init", () => {
   }
 });
 
-// Add Scene Control button under Notes (Foundry v13/v14 object format + array fallback)
+// Scene Control button under Notes. Button tools only exist while a scene canvas
+// is ready; the Shift+C keybinding works everywhere.
 Hooks.on("getSceneControlButtons", controls => {
-  const toolDef = {
+  const notes = controls.notes;
+  if (!notes?.tools) return;
+  notes.tools.lorekeeper = {
     name: "lorekeeper",
     title: "LOREKEEPER.Controls.Open",
     icon: "fa-solid fa-book-atlas",
     order: 99,
     button: true,
     visible: true,
-    onChange: () => toggleLorekeeper(),
-    onClick: () => toggleLorekeeper()
+    onChange: () => toggleLorekeeper()
   };
-
-  if (Array.isArray(controls)) {
-    const notes = controls.find(c => c.name === "notes");
-    if (notes) notes.tools.push(toolDef);
-  } else if (controls?.notes?.tools) {
-    controls.notes.tools.lorekeeper = toolDef;
-  }
 });
 
-Hooks.on("renderSceneControls", () => {
-  updateControlBadge();
-});
+Hooks.on("renderSceneControls", () => renderControlBadge());
 
 // Hide managed Lorekeeper folder from native Journal sidebar for players (and optionally GM)
-Hooks.on("renderJournalDirectory", (_app, html) => {
-  const root = html instanceof HTMLElement ? html : html?.[0];
-  if (!root) return;
+Hooks.on("renderJournalDirectory", (_app, root) => {
   const shouldHide = !game.user?.isGM || game.settings.get(MODULE_ID, SETTINGS.HIDE_FOLDER_GM);
   if (!shouldHide) return;
 
@@ -203,8 +235,11 @@ Hooks.on("updateUser", user => {
 });
 
 Hooks.once("ready", async () => {
+  registerSocket({
+    openEntry: (tab, entryId) => getApp().openEntry(tab, entryId),
+    resolveEntry: entryId => getEntryById(entryId)
+  });
   await syncWorldLanguage();
-  registerSocket((tab, entryId) => getApp().openEntry(tab, entryId));
   updateControlBadge();
-  console.log(`${MODULE_ID} | Lorekeeper v0.1 ready.`);
+  console.log(`${MODULE_ID} | Lorekeeper v${game.modules.get(MODULE_ID)?.version ?? "?"} ready.`);
 });
