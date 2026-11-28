@@ -62,12 +62,13 @@
                 {{#each entry.flags.tabData.objectives}}
                   <li class="lk-objective is-{{status}} {{#unless revealed}}is-hidden{{/unless}}">
                     {{#if @root.isGM}}
-                      <button type="button" class="lk-obj-check" data-action="cycleObjective" data-item-id="{{id}}" aria-label="{{lkLocalize 'LOREKEEPER.Actions.CycleObjective'}}" data-tooltip>
+                      <button type="button" class="lk-obj-check" data-action="cycleObjective" data-item-id="{{id}}" aria-label="{{lkLocalize 'LOREKEEPER.Actions.CycleObjective'}}: {{text}} ({{statusLabel}})" data-tooltip="{{statusLabel}}">
                         <i class="fa-solid {{#if (eq status 'completed')}}fa-square-check{{else if (eq status 'failed')}}fa-square-xmark{{else}}fa-square{{/if}}" aria-hidden="true"></i>
                       </button>
                     {{else}}
-                      <span class="lk-obj-check">
+                      <span class="lk-obj-check" data-tooltip="{{statusLabel}}">
                         <i class="fa-solid {{#if (eq status 'completed')}}fa-square-check{{else if (eq status 'failed')}}fa-square-xmark{{else}}fa-square{{/if}}" aria-hidden="true"></i>
+                        <span class="lk-sr-only">{{statusLabel}}</span>
                       </span>
                     {{/if}}
                     <span class="lk-obj-text">{{text}}</span>

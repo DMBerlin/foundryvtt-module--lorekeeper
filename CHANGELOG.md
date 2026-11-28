@@ -39,6 +39,7 @@ Não edite as seções de versão à mão.
 - A busca de jogadores não considera mais texto dentro de segredos nativos não revelados (section.secret).
 - Uma revelação recebida durante a renderização do Codex não é mais marcada como lida sem ter sido exibida; o Codex renderiza de novo após a renderização em curso.
 - ESC não fecha mais o Codex enquanto houver posicionamento de token/região ou planejamento de movimento em andamento; o núcleo cancela essas ações primeiro.
+- Acessibilidade: o foco do teclado é preservado ao trocar de aba/entrada e volta à lupa ao fechar a busca; o status dos objetivos é anunciado a leitores de tela.
 
 ### Security
 

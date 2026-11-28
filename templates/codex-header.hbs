@@ -34,6 +34,7 @@
 
     <button
       type="button"
+      id="lorekeeper-codex-search-toggle"
       class="lk-corner-btn {{#if searchOpen}}is-gold{{/if}}"
       data-action="toggleSearch"
       aria-label="{{lkLocalize 'LOREKEEPER.Actions.Search'}}" data-tooltip
@@ -59,13 +60,14 @@
     {{#each tabs}}
       <button
         type="button"
+        id="lorekeeper-codex-tab-{{id}}"
         class="lk-icon-tab {{#if active}}is-active{{/if}}"
         data-action="selectTab"
         data-tab="{{id}}"
         {{#if active}}aria-current="page"{{/if}}
         aria-label="{{label}}{{#if unreadCount}} ({{unreadCount}}){{/if}}" data-tooltip="{{label}}"
       >
-        <i class="{{icon}}"></i>
+        <i class="{{icon}}" aria-hidden="true"></i>
         {{#if unreadCount}}
           <span class="lk-tab-dot" aria-hidden="true"></span>
         {{/if}}

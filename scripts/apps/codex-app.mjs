@@ -179,7 +179,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       window.clearTimeout(this.#searchTimer);
       this.searchOpen = false;
       this.searchQuery = "";
-      this.render({ parts: ALL_PARTS });
+      this.render({ parts: ALL_PARTS })
+        .then(() => this.element?.querySelector("#lorekeeper-codex-search-toggle")?.focus());
     });
   }
 
@@ -292,11 +293,17 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       );
 
       const metaParts = this.#buildCapsMetaLine(entry);
+      const tabData = entry.flags.tabData;
+      const objectives = (tabData.objectives ?? []).map(o => ({
+        ...o,
+        statusLabel: this.#localizeStatus("quests", o.status)
+      }));
 
       return {
         ...base,
         entry: {
           ...entry,
+          flags: { ...entry.flags, tabData: { ...tabData, objectives } },
           metaLine: metaParts.join(" · "),
           statusLabel: this.#localizeStatus(entry.flags.tab, entry.effectiveStatus),
           isJournal: entry.flags.tab === "journal",
