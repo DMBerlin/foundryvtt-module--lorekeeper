@@ -1,0 +1,12 @@
+{
+  "name": "lorekeeper-e2e",
+  "private": true,
+  "description": "Optional Playwright smoke test for Lorekeeper against a running Foundry VTT v14 world.",
+  "type": "module",
+  "scripts": {
+    "smoke": "node smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.55.0"
+  }
+}

@@ -77,7 +77,8 @@ Este documento instrumentaliza qualquer agente ou modelo de IA (Gemini, Claude, 
 ├── styles/
 │   ├── lorekeeper.css           # Layout base consumindo --lk-*
 │   └── themes/clay-ember.css    # Tema padrão (marrom escuro -> vermelho barro)
-└── tests/helpers.test.mjs       # Testes unitários nativos (node --test)
+├── tests/helpers.test.mjs       # Testes unitários nativos (node --test)
+└── tests/e2e/                   # Smoke test Playwright opcional (make smoke)
 ```
 
 ---
@@ -98,6 +99,7 @@ Este repositório usa o padrão **Git `bare` + `worktrees`** (`.bare/` + `.git` 
 ### Validação Obrigatória
 Antes de encerrar qualquer tarefa ou fazer commit, execute e garanta **0 erros**:
 - `make check` (ou `make test`) — roda `tools/check.mjs` (manifesto e arquivos declarados, paridade `en.json` ↔ `pt-BR.json`, chaves i18n usadas em código/templates e templates referenciados), `node --check` em todos os `.mjs` e `node --test tests/*.test.mjs`.
+- `make smoke` (opcional, exige Foundry rodando com mundo descartável) — smoke test E2E com Playwright como GM e jogador; ver [`tests/e2e/README.md`](tests/e2e/README.md).
 
 ---
 

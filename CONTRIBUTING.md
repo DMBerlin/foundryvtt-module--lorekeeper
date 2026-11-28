@@ -19,6 +19,9 @@ make check   # must pass before every commit
 
 There is no build step. Reload Foundry (F5) to see changes.
 
+For UI or Foundry-integration changes, also run the optional Playwright smoke test against a
+disposable world (`make smoke`, see [`tests/e2e/README.md`](tests/e2e/README.md)).
+
 ## Guidelines
 - **Text:** every visible string goes through `{{lkLocalize "LOREKEEPER..."}}` in templates and `localize`/`format` from `scripts/i18n.mjs` in code. Add each key to **both** `lang/en.json` and `lang/pt-BR.json`; `make check` enforces it.
 - **Logic:** keep pure, testable logic in `scripts/data/helpers.mjs` and add a test in `tests/` for behavior you add or fix (`node --test`).

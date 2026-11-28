@@ -12,7 +12,7 @@ BUNDLE_ZIP     := $(DIST_DIR)/$(FOUNDRY_MODULE).zip
 
 .DEFAULT_GOAL := help
 
-.PHONY: help check test bundle package deploy link unlink start-foundry clean
+.PHONY: help check test smoke bundle package deploy link unlink start-foundry clean
 
 help: ## Mostra esta ajuda
 	@echo "Lorekeeper — Foundry VTT v14+ Module"
@@ -24,10 +24,13 @@ help: ## Mostra esta ajuda
 
 check: ## Valida module.json, arquivos declarados, chaves i18n, templates, sintaxe JS e testes
 	@node tools/check.mjs
-	@for f in scripts/*.mjs scripts/*/*.mjs tools/*.mjs tests/*.mjs; do node --check "$$f" || exit 1; done
+	@for f in scripts/*.mjs scripts/*/*.mjs tools/*.mjs tests/*.mjs tests/e2e/*.mjs; do node --check "$$f" || exit 1; done
 	@node --test tests/*.test.mjs
 
 test: check ## Alias para check
+
+smoke: ## Smoke test E2E opcional contra um Foundry rodando (ver tests/e2e/README.md)
+	@cd tests/e2e && node smoke.mjs
 
 package: check ## Gera dist/module.zip e dist/module.json validados para GitHub Release
 	@bash tools/package.sh
