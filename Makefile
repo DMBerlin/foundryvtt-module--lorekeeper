@@ -22,15 +22,8 @@ help: ## Mostra esta ajuda
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*## "}; {printf "  %-15s %s\n", $$1, $$2}'
 
-check: ## Valida module.json, paridade i18n, sintaxe JS e testes unitários
-	@python3 -c 'import json; \
-		flat=lambda d,p="": {f"{p}.{k}" if p else k for k,v in d.items() if not isinstance(v,dict)} | \
-		set().union(*(flat(v,f"{p}.{k}" if p else k) for k,v in d.items() if isinstance(v,dict))); \
-		json.load(open("module.json")); \
-		en=flat(json.load(open("lang/en.json"))); \
-		pt=flat(json.load(open("lang/pt-BR.json"))); \
-		assert en==pt, f"i18n mismatch: en-pt={en-pt}, pt-en={pt-en}"; \
-		print(f"i18n OK ({len(en)} chaves)")'
+check: ## Valida module.json, arquivos declarados, chaves i18n, templates, sintaxe JS e testes
+	@node tools/check.mjs
 	@for f in scripts/*.mjs scripts/*/*.mjs tools/*.mjs tests/*.mjs; do node --check "$$f" || exit 1; done
 	@node --test tests/*.test.mjs
 

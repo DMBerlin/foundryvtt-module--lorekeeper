@@ -14,6 +14,10 @@ Não edite as seções de versão à mão.
 
 - Licença MIT (`LICENSE`) declarada no `module.json` e incluída nos pacotes de release.
 
+### Changed
+
+- `make check` agora usa `tools/check.mjs` (Node) para validar arquivos declarados no manifesto, chaves i18n usadas em código e templates referenciados.
+
 ## v0.1.0 - 2026-11-28
 
 **Compatibilidade:** Foundry VTT (mínimo 14, verificado 14.370)
