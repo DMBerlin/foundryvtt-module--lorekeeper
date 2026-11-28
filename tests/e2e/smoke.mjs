@@ -15,13 +15,20 @@ const PASSWORD = process.env.LK_PASSWORD ?? "";
 const CODEX = "#lorekeeper-codex";
 
 const results = [];
+/** Returned by a step whose precondition is missing in this world; reported, not counted as a pass. */
+const skip = reason => ({ skipped: reason });
 async function step(name, fn) {
   try {
     const detail = await fn();
-    results.push(true);
+    if (detail?.skipped) {
+      results.push("skip");
+      console.log(`SKIP ${name}: ${detail.skipped}`);
+      return;
+    }
+    results.push("pass");
     console.log(`ok   ${name}${detail === undefined ? "" : ` ${JSON.stringify(detail)}`}`);
   } catch (err) {
-    results.push(false);
+    results.push("fail");
     console.log(`FAIL ${name}: ${err.message.split("\n")[0]}`);
   }
 }
@@ -82,14 +89,39 @@ try {
     await page.evaluate(id => game.modules.get("lorekeeper").api.openEntry("quests", id), quest);
     const button = page.locator(`${CODEX} [data-action='cycleObjective']`).first();
     const itemId = await button.getAttribute("data-item-id");
+    const label = await button.getAttribute("aria-label");
+    const selector = `${CODEX} [data-action='cycleObjective'][data-item-id='${itemId}']`;
     await button.focus();
     await page.keyboard.press("Enter");
-    await page.waitForTimeout(800);
-    assert.equal(await page.evaluate(() => document.activeElement?.dataset.itemId), itemId);
+    await page.waitForFunction(([sel, before]) => document.querySelector(sel)?.getAttribute("aria-label") !== before,
+      [selector, label], { timeout: 5000 });
+    await page.waitForTimeout(300);
+    const focused = await page.evaluate(() => ({ ...document.activeElement?.dataset }));
+    assert.deepEqual({ action: focused.action, itemId: focused.itemId }, { action: "cycleObjective", itemId });
     await page.keyboard.press("Enter");
-    await page.keyboard.press("Enter");
-    await page.waitForTimeout(800);
+    await page.waitForFunction(([sel, before]) => document.querySelector(sel)?.getAttribute("aria-label") === before,
+      [selector, label], { timeout: 5000 }).catch(() => page.keyboard.press("Enter"));
+    await page.waitForTimeout(500);
   });
+
+  await step("overlapping GM actions on one entry all persist", () => page.evaluate(async () => {
+    const repo = await import("/modules/lorekeeper/scripts/data/repository.mjs");
+    const quest = game.journal.find(j => j.flags.lorekeeper?.demo && j.flags.lorekeeper.tabData?.objectives?.length > 1);
+    const [a, b] = quest.flags.lorekeeper.tabData.objectives;
+    await Promise.all([repo.cycleQuestObjective(quest.id, a.id), repo.cycleQuestObjective(quest.id, b.id)]);
+    const after = quest.flags.lorekeeper.tabData.objectives;
+    const changed = [a, b].filter(o => after.find(x => x.id === o.id).status !== o.status).length;
+
+    const pg = quest.pages.contents[0];
+    const original = pg.system.content;
+    await pg.update({ "system.content": `${original}<section class="secret" id="secret-p1"><p>1</p></section><section class="secret" id="secret-p2"><p>2</p></section>` });
+    await Promise.all([repo.toggleBlockSecret(pg, "secret-p1"), repo.toggleBlockSecret(pg, "secret-p2")]);
+    const revealed = (pg.system.content.match(/class="secret revealed" id="secret-p[12]"/g) ?? []).length;
+    await pg.update({ "system.content": original });
+    await Promise.all([repo.cycleQuestObjective(quest.id, a.id), repo.cycleQuestObjective(quest.id, b.id),
+      repo.cycleQuestObjective(quest.id, a.id), repo.cycleQuestObjective(quest.id, b.id)]);
+    if (changed !== 2 || revealed !== 2) throw new Error(`objectives changed ${changed}/2, secrets revealed ${revealed}/2`);
+  }));
 
   await step("openEntry lands on its target even with an unrelated search active", async () => {
     const id = await page.evaluate(async () => {
@@ -128,6 +160,71 @@ try {
     await page.evaluate(i => game.journal.get(i.entry).sheet.close(), ids);
   });
 
+  await step("player preview hides native secret buttons that the GM view shows", async () => {
+    const ids = await page.evaluate(async () => {
+      const entry = game.journal.find(j => j.flags.lorekeeper?.demo && j.ownership.default >= 2
+        && j.pages.some(p => p.ownership.default === 0) && j.pages.some(p => p.ownership.default >= 2));
+      const pg = entry.pages.find(p => p.ownership.default >= 2);
+      await pg.update({ "system.content": `${pg.system.content}<section class="secret revealed" id="secret-seen"><p>seen</p></section>` });
+      await game.modules.get("lorekeeper").api.openEntry(entry.flags.lorekeeper.tab, entry.id);
+      return { entry: entry.id, page: pg.id };
+    });
+    const buttons = `${blockSelector(ids.page)} secret-block button.reveal`;
+    const visible = () => page.$$eval(buttons, els => els.filter(b => !b.hidden).length);
+    await page.waitForSelector(buttons);
+    const gmVisible = await visible();
+    await page.evaluate(async () => {
+      const app = foundry.applications.instances.get("lorekeeper-codex");
+      app.playerPreview = true;
+      await app.render({ parts: ["header", "sidebar", "detail"] });
+    });
+    await page.waitForSelector(buttons, { state: "attached" });
+    const previewVisible = await visible();
+    await page.evaluate(async () => {
+      const app = foundry.applications.instances.get("lorekeeper-codex");
+      app.playerPreview = false;
+      await app.render({ parts: ["header", "sidebar", "detail"] });
+    });
+    assert.deepEqual({ gmVisible, previewVisible }, { gmVisible: 1, previewVisible: 0 });
+  });
+
+  await step("closing search before its debounce leaves no hidden filter", async () => {
+    const before = await page.$$eval(`${CODEX} .lk-index-select`, els => els.length);
+    await page.click(`${CODEX} #lorekeeper-codex-search-toggle`);
+    await page.fill(`${CODEX} input[name='lk-search']`, "zzz-no-match");
+    await page.click(`${CODEX} #lorekeeper-codex-search-toggle`);
+    await page.waitForTimeout(500);
+    const state = await page.evaluate(() => foundry.applications.instances.get("lorekeeper-codex").searchQuery);
+    const after = await page.$$eval(`${CODEX} .lk-index-select`, els => els.length);
+    assert.deepEqual({ state, after }, { state: "", after: before });
+  });
+
+  await step("fullscreen moves focus in, makes the workspace inert and restores focus on close", async () => {
+    if (await page.evaluate(() => game.settings.get("lorekeeper", "displayMode")) !== "fullscreen") {
+      return skip("display mode is not fullscreen");
+    }
+    await page.evaluate(async () => {
+      await foundry.applications.instances.get("lorekeeper-codex")?.close({ animate: false });
+      document.querySelector("#sidebar button, #sidebar [tabindex]")?.focus();
+    });
+    const opener = await page.evaluate(() => document.activeElement?.closest("#interface") ? document.activeElement.outerHTML.slice(0, 80) : null);
+    if (!opener) return skip("no focusable sidebar control to act as opener");
+    await page.evaluate(() => game.modules.get("lorekeeper").api.open());
+    await page.waitForSelector(`${CODEX} .lk-index-select`);
+    const open = await page.evaluate(sel => ({
+      focusInside: Boolean(document.activeElement?.closest(sel)),
+      inert: document.getElementById("interface").inert
+    }), CODEX);
+    await page.evaluate(() => foundry.applications.instances.get("lorekeeper-codex").close({ animate: false }));
+    await page.waitForFunction(sel => !document.querySelector(sel), CODEX, { timeout: 5000 });
+    const closed = await page.evaluate(() => ({
+      inert: document.getElementById("interface").inert,
+      focus: document.activeElement?.outerHTML.slice(0, 80) ?? null
+    }));
+    assert.deepEqual({ open, closed }, { open: { focusInside: true, inert: true }, closed: { inert: false, focus: opener } });
+    await page.evaluate(() => game.modules.get("lorekeeper").api.open());
+  });
+
   await step("entry editor is a singleton", async () => {
     const count = await page.evaluate(async () => {
       const { LorekeeperEntryEditor } = await import("/modules/lorekeeper/scripts/apps/entry-editor.mjs");
@@ -153,7 +250,7 @@ try {
 
   await step("ESC in overlay mode releases controlled tokens before closing the codex", async () => {
     const token = await page.evaluate(() => canvas.ready ? canvas.tokens.placeables[0]?.id ?? null : null);
-    if (!token) return "skipped: no token on the active scene";
+    if (!token) return skip("no token on the active scene");
     const previousMode = await page.evaluate(async id => {
       const previous = game.settings.get("lorekeeper", "displayMode");
       await game.settings.set("lorekeeper", "displayMode", "overlay");
@@ -203,10 +300,11 @@ try {
         const el = document.querySelector("#lorekeeper-codex");
         return {
           gmControls: el.querySelectorAll("[data-action='editEntry'],[data-action='newBlock']").length,
+          secretButtons: [...el.querySelectorAll("secret-block button.reveal")].filter(b => !b.hidden).length,
           lockedRendered: t.locked.filter(id => el.querySelector(`article.lk-block[data-block-id='${id}']`)).length
         };
       }, target);
-      assert.deepEqual(view, { gmControls: 0, lockedRendered: 0 });
+      assert.deepEqual(view, { gmControls: 0, secretButtons: 0, lockedRendered: 0 });
     });
 
     await step("GM reveal notifies the player and re-renders the codex", async () => {
@@ -227,6 +325,7 @@ try {
   await browser.close();
 }
 
-const failed = results.filter(ok => !ok).length;
-console.log(`\n${results.length - failed}/${results.length} passed`);
+const count = status => results.filter(r => r === status).length;
+const failed = count("fail");
+console.log(`\n${count("pass")} passed, ${count("skip")} skipped, ${failed} failed`);
 process.exit(failed ? 1 : 0);
