@@ -16,6 +16,7 @@ import { localize, syncWorldLanguage } from "./i18n.mjs";
 import { themeRegistry } from "./themes/registry.mjs";
 import { registerSocket } from "./socket.mjs";
 import { LorekeeperApp } from "./apps/codex-app.mjs";
+import { clearDemoData, seedDemoData } from "./data/demo-seed.mjs";
 
 let appInstance = null;
 
@@ -128,7 +129,9 @@ Hooks.once("init", () => {
       themes: themeRegistry,
       open: () => getApp().render({ force: true }),
       openEntry: (tab, entryId) => getApp().openEntry(tab, entryId),
-      toggle: toggleLorekeeper
+      toggle: toggleLorekeeper,
+      seedDemoData,
+      clearDemoData
     };
   }
 });
