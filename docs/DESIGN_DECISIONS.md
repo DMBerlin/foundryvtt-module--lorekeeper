@@ -28,6 +28,7 @@
 - **2.3 Evolving Identity in GM View:** Header resolves from the **latest revealed block** by default, plus a subtle GM badge when locked future blocks contain overrides (prevents accidental spoken spoilers while narrating).
 - **2.4 Native Journal Sidebar Folder:** Hidden from players by default; visible to GMs (with an optional GM setting to hide it).
 - **2.5 Unread Revisions:** `readRevisions[entryId]` stores the entry revision the player saw (`lastRevealedAt`, produced by monotonic `nextRevision` on the GM client), never the player's clock. Marking as read happens after the detail renders so "new" markers stay visible for that viewing. The read write stores the revision that was actually rendered, so a reveal arriving mid-render stays unread. The pre-revision `lastRead` map (player-clock timestamps) is dropped on load with `_del`: a deliberate one-time unread reset, since those values cannot be compared with GM revisions.
+- **2.5.1 Reveal Ordering:** reveals of the same entry are serialized per GM client, and an entry revision never moves backwards (`advanceRevision`). Two GM clients revealing at the same instant can still interleave; accepted, since the worst case is one extra unread marker.
 - **2.6 Socket Trust:** reveal notifications carry only `entryId`; receivers ignore messages not sent by a GM and resolve the entry locally.
 
 ### Trunk 3 — UX & Interaction
@@ -44,4 +45,4 @@
 - **5.1 Dev Stack:** Vanilla ES Modules (`.mjs`) + pure CSS (no bundler, instant Foundry reload via symlink).
 - **5.2 Rendering:** `HandlebarsApplicationMixin(ApplicationV2)` with 3 granular `PARTS` (`header`, `sidebar`, `detail`).
 - **5.3 Theme Scope:** Strictly GM-controlled (`scope: "world"`), ensuring unified campaign art direction. `clay-ember` also provides the base tokens, so third-party themes only override what they change; registered `variables` are restricted to `--lk-*`.
-- **5.4 Native Integration:** Blocks get a native `JournalEntryPageHandlebarsSheet`; image fields use `<file-picker>`; ESC is a core keybinding; the chime uses `game.audio.interface` (respecting interface volume); z-index derives from core CSS variables.
+- **5.4 Native Integration:** Blocks get a native `JournalEntryPageHandlebarsSheet`; image fields use `<file-picker>`; ESC is a core keybinding that yields to core dismissal (windows, menus; in `overlay` mode also canvas placement and controlled objects); native secret toggles are persisted to `system.content` from both the page sheet and the codex; the chime uses `game.audio.interface` (respecting interface volume); z-index derives from core CSS variables.
