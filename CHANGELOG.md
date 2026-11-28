@@ -24,6 +24,11 @@ Não edite as seções de versão à mão.
 - Flags de entrada e sub-itens (objetivos, traços) são validados contra os enums de cada aba, com IDs estáveis e sem duplicatas.
 - Permissões de páginas com `INHERIT` passam a seguir o nível da entrada; jogadores não recebem mais prep tags, objetivos/traços ocultos ou overrides de blocos trancados na view.
 - `seedDemoData({ replace: true })` cria os novos dados antes de apagar os antigos e marca a origem com a flag `demo`.
+- O som de descoberta usa o contexto de áudio de interface do Foundry e respeita o volume de interface.
+
+### Security
+
+- Notificações via socket só são aceitas quando enviadas por um Mestre e carregam apenas o `entryId`; o toast não usa mais `innerHTML`.
 
 ### Removed
 
