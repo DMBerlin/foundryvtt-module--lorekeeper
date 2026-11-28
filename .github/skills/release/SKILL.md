@@ -1,7 +1,7 @@
 ---
 name: release
 description: >-
-  Publica uma nova versão do Lorekeeper (DMBerlin/t20-lorekeeper) de ponta a
+  Publica uma nova versão do Lorekeeper (DMBerlin/foundryvtt-module--lorekeeper) de ponta a
   ponta: anuncia a intenção, resolve os pontos abertos com o usuário (versão
   SemVer e compatibilidade declarada com o Foundry VTT), move Unreleased do
   CHANGELOG para a versão com a linha de compatibilidade, cria o commit e a tag
@@ -39,7 +39,7 @@ node tools/changelog.mjs next                              # versão sugerida
 node tools/changelog.mjs compat                            # compatibilidade declarada
 node -p 'JSON.stringify(require("./module.json").compatibility)'     # core declarado
 curl -s -m 5 "${FOUNDRY_URL:-http://localhost:30000}/api/status"; echo   # core em execução (campo version), se o Foundry estiver no ar
-gh run list -R DMBerlin/t20-lorekeeper --workflow release.yml --limit 3
+gh run list -R DMBerlin/foundryvtt-module--lorekeeper --workflow release.yml --limit 3
 make check
 ```
 
@@ -104,31 +104,31 @@ O `--atomic` envia a `main` e a tag juntas, ou nenhuma. A tag dispara o workflow
 Acompanhe até o fim:
 
 ```bash
-run=$(gh run list -R DMBerlin/t20-lorekeeper --workflow release.yml --branch v<x.y.z> --limit 1 --json databaseId -q '.[0].databaseId')
-gh run watch "$run" -R DMBerlin/t20-lorekeeper --exit-status --interval 10 > /dev/null
-gh release view v<x.y.z> -R DMBerlin/t20-lorekeeper --json name,url,assets -q '"\(.name) · \([.assets[].name] | join(", ")) · \(.url)"'
-gh api repos/DMBerlin/t20-lorekeeper/releases/latest -q '"latest=\(.tag_name)"'
-curl -sL https://github.com/DMBerlin/t20-lorekeeper/releases/latest/download/module.json | node -p 'JSON.parse(require("fs").readFileSync(0)).version'
+run=$(gh run list -R DMBerlin/foundryvtt-module--lorekeeper --workflow release.yml --branch v<x.y.z> --limit 1 --json databaseId -q '.[0].databaseId')
+gh run watch "$run" -R DMBerlin/foundryvtt-module--lorekeeper --exit-status --interval 10 > /dev/null
+gh release view v<x.y.z> -R DMBerlin/foundryvtt-module--lorekeeper --json name,url,assets -q '"\(.name) · \([.assets[].name] | join(", ")) · \(.url)"'
+gh api repos/DMBerlin/foundryvtt-module--lorekeeper/releases/latest -q '"latest=\(.tag_name)"'
+curl -sL https://github.com/DMBerlin/foundryvtt-module--lorekeeper/releases/latest/download/module.json | node -p 'JSON.parse(require("fs").readFileSync(0)).version'
 ```
 
 ### Se o pipeline falhar
 
-Leia o log (`gh run view "$run" --log-failed -R DMBerlin/t20-lorekeeper`) e classifique:
+Leia o log (`gh run view "$run" --log-failed -R DMBerlin/foundryvtt-module--lorekeeper`) e classifique:
 - **falha transitória** (rede, runner): `gh run rerun "$run" --failed` e acompanhe de novo;
 - **falha real** antes de publicar (validação, testes, empacotamento): a tag já é pública e não deve ser movida. Explique a causa ao usuário, corrija na `main` com um commit próprio e publique uma nova versão patch (`<x.y.z+1>`) rodando esta skill de novo. Se a GitHub Release chegou a ser criada incompleta, peça confirmação antes de apagá-la (`gh release delete v<x.y.z> --yes`), mantendo a tag.
 
 ## 6. Manifesto e Formulário do Foundry (Add Version)
 
 Entregue a URL do manifesto público para instalação direta no Foundry:
-- **Manifest URL (sempre última versão):** `https://github.com/DMBerlin/t20-lorekeeper/releases/latest/download/module.json`
+- **Manifest URL (sempre última versão):** `https://github.com/DMBerlin/foundryvtt-module--lorekeeper/releases/latest/download/module.json`
 
 E, caso o pacote esteja listado em `foundryvtt.com`, entregue os valores prontos para o formulário **Add Version** (lidos do `module.json` publicado):
 
 | Campo | Valor |
 |---|---|
 | Version Number | `<x.y.z>` |
-| Package Manifest URL | `https://github.com/DMBerlin/t20-lorekeeper/releases/download/v<x.y.z>/module.json` |
-| Release Notes URL | `https://github.com/DMBerlin/t20-lorekeeper/releases/tag/v<x.y.z>` |
+| Package Manifest URL | `https://github.com/DMBerlin/foundryvtt-module--lorekeeper/releases/download/v<x.y.z>/module.json` |
+| Release Notes URL | `https://github.com/DMBerlin/foundryvtt-module--lorekeeper/releases/tag/v<x.y.z>` |
 | Minimum Core Version | `compatibility.minimum` |
 | Verified Core Version | `compatibility.verified` |
 | Maximum Core Version | `compatibility.maximum`; em branco se o `module.json` não declarar |

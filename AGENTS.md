@@ -6,7 +6,7 @@ Este documento instrumentaliza qualquer agente ou modelo de IA (Gemini, Claude, 
 
 ## 1. Visão & Integridade Conceitual
 
-- **Projeto:** **Lorekeeper** (`id: "lorekeeper"`, repositório `DMBerlin/t20-lorekeeper`).
+- **Projeto:** **Lorekeeper** (`id: "lorekeeper"`, repositório `DMBerlin/foundryvtt-module--lorekeeper`).
 - **O que é:** Um **Codex Vivo de Campanha em tela cheia** para **Foundry VTT v14+**, **100% agnóstico a sistema**, compartilhado por toda a mesa e **100% editado pelo Mestre**.
 - **Referências de Design:**
   - *Ember* (Foundry Gaming): interface editorial minimalista e centralizada sem "caixas de dashboard", 5 ícones centralizados no topo, pilar de arte à direita e `TypeDataModel` em `JournalEntryPage`.
