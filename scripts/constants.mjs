@@ -1,6 +1,10 @@
 export const MODULE_ID = "lorekeeper";
 export const SOCKET_NAME = `module.${MODULE_ID}`;
 export const BLOCK_PAGE_TYPE = `${MODULE_ID}.block`;
+/** User flag holding `{ [entryId]: revision }` of what each player has seen. */
+export const READ_FLAG = "readRevisions";
+/** Pre-revision read map (player clock timestamps); dropped on load, see `dropLegacyReadState`. */
+export const LEGACY_READ_FLAG = "lastRead";
 export const ROOT_FOLDER_NAME = "Lorekeeper";
 
 export const TABS = Object.freeze([

@@ -1,7 +1,9 @@
 import {
   BLOCK_PAGE_TYPE,
+  LEGACY_READ_FLAG,
   MODULE_ID,
   OBJECTIVE_STATUSES,
+  READ_FLAG,
   ROOT_FOLDER_NAME,
   TABS
 } from "../constants.mjs";
@@ -140,7 +142,7 @@ function viewerContext(asPlayer) {
   return {
     isGM: !preview && Boolean(game.user?.isGM),
     asPlayer: preview,
-    userLastRead: game.user?.getFlag(MODULE_ID, "lastRead") ?? {}
+    userLastRead: game.user?.getFlag(MODULE_ID, READ_FLAG) ?? {}
   };
 }
 
@@ -192,17 +194,30 @@ export function getUnreadCounts({ asPlayer = false } = {}) {
 
 /**
  * Mark an entry as read for the current user by storing the revision they saw.
- * No-op when the user already saw this revision, so it is safe to call on every display.
+ * Pass the revision that was actually rendered so a reveal arriving mid-render
+ * stays unread. No-op when the user already saw it, so it is safe on every display.
  * @param {string} entryId
+ * @param {number} [revision]  Rendered revision; defaults to the entry's current one.
  * @returns {Promise<boolean>} Whether a write happened.
  */
-export async function markEntryRead(entryId) {
+export async function markEntryRead(entryId, revision) {
   const doc = entryId ? game.journal.get(entryId) : null;
   if (!doc || !game.user) return false;
-  const revision = Number(doc.flags?.[MODULE_ID]?.lastRevealedAt ?? 0) || 0;
-  const seen = Number(game.user.getFlag(MODULE_ID, "lastRead")?.[entryId] ?? 0);
-  if (revision <= 0 || seen >= revision) return false;
-  await game.user.update({ [`flags.${MODULE_ID}.lastRead.${entryId}`]: revision });
+  const rev = Number(revision ?? doc.flags?.[MODULE_ID]?.lastRevealedAt ?? 0) || 0;
+  const seen = Number(game.user.getFlag(MODULE_ID, READ_FLAG)?.[entryId] ?? 0);
+  if (rev <= 0 || seen >= rev) return false;
+  await game.user.update({ [`flags.${MODULE_ID}.${READ_FLAG}.${entryId}`]: rev });
+  return true;
+}
+
+/**
+ * Drop the pre-revision `lastRead` map. It held player-clock timestamps that cannot
+ * be compared with GM revisions, so upgrading performs a one-time unread reset.
+ * @returns {Promise<boolean>} Whether a write happened.
+ */
+export async function dropLegacyReadState() {
+  if (!game.user || game.user.getFlag(MODULE_ID, LEGACY_READ_FLAG) === undefined) return false;
+  await game.user.update({ [`flags.${MODULE_ID}.${LEGACY_READ_FLAG}`]: _del });
   return true;
 }
 

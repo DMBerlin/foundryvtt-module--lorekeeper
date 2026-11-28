@@ -100,13 +100,21 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #searchTimer = null;
   #hasArtPillar = false;
   #gmSelectedEntryId = null;
-  /** Entry shown in the detail pane that should be marked read once rendered. */
-  #pendingReadId = null;
+  /** Entry revision shown in the detail pane, marked read once rendered: `{ entryId, revision }`. */
+  #pendingRead = null;
+  /** A document changed while a render was in flight; refresh again afterwards. */
+  #refreshQueued = false;
 
   /** Coalesce bursts of document hooks (batch updates, reveals) into one render. */
-  #debouncedRefresh = foundry.utils.debounce(() => {
+  #debouncedRefresh = foundry.utils.debounce(() => this.#refresh(), REFRESH_DEBOUNCE_MS);
+
+  #refresh() {
+    if (this.state === ApplicationV2.RENDER_STATES.RENDERING) {
+      this.#refreshQueued = true;
+      return;
+    }
     if (this.rendered) this.render({ parts: ALL_PARTS });
-  }, REFRESH_DEBOUNCE_MS);
+  }
 
   /** Open directly to a specific tab and entry. */
   async openEntry(tab, entryId) {
@@ -119,6 +127,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Refresh open UI when underlying JournalEntry / Page documents change. */
   refreshFromHook() {
     if (this.rendered) this.#debouncedRefresh();
+    else if (this.state === ApplicationV2.RENDER_STATES.RENDERING) this.#refreshQueued = true;
   }
 
   _onRender(context, options) {
@@ -131,6 +140,10 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     if (options.parts?.includes("header")) this.#bindSearchInput();
     if (options.parts?.includes("detail")) this.#markDisplayedEntryRead();
+    if (this.#refreshQueued) {
+      this.#refreshQueued = false;
+      this.#debouncedRefresh();
+    }
   }
 
   /**
@@ -138,10 +151,10 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
    * the "new" markers stay visible for this viewing; only header and sidebar refresh.
    */
   #markDisplayedEntryRead() {
-    const entryId = this.#pendingReadId;
-    this.#pendingReadId = null;
-    if (!entryId) return;
-    markEntryRead(entryId)
+    const pending = this.#pendingRead;
+    this.#pendingRead = null;
+    if (!pending) return;
+    markEntryRead(pending.entryId, pending.revision)
       .then(changed => {
         if (changed && this.rendered) this.render({ parts: ["header", "sidebar"] });
       })
@@ -172,7 +185,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   _onClose(options) {
     window.clearTimeout(this.#searchTimer);
-    this.#pendingReadId = null;
+    this.#pendingRead = null;
+    this.#refreshQueued = false;
     super._onClose(options);
   }
 
@@ -252,12 +266,14 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       };
 
       if (!entry) {
-        this.#pendingReadId = null;
+        this.#pendingRead = null;
         return { ...base, entry: null };
       }
 
       const hasNews = entry.unread || entry.blocks.some(b => b.isNew);
-      this.#pendingReadId = !isPlayerPreview && hasNews ? entry.id : null;
+      this.#pendingRead = !isPlayerPreview && hasNews
+        ? { entryId: entry.id, revision: entry.flags.lastRevealedAt }
+        : null;
 
       const doc = game.journal.get(entry.id);
       const enrichedBlocks = await Promise.all(

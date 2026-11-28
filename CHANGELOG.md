@@ -21,6 +21,7 @@ Não edite as seções de versão à mão.
 - Campos de imagem usam o `<file-picker>` nativo do Foundry, e os editores compartilham uma base singleton que libera a janela se a renderização falhar.
 - Botão de cena usa apenas `onChange` no formato de controles do v14, e a versão no log vem do manifesto.
 - README reescrito (instalação, uso, configurações, API, temas e aviso de que visibilidade não é sigilo), com guias de contribuição, código de conduta, política de segurança e templates de issue/PR.
+- O estado de leitura passa a ser guardado em user.flags.lorekeeper.readRevisions; o mapa antigo lastRead é removido na atualização (redefinição única do 'não lido').
 
 ### Fixed
 
@@ -36,6 +37,7 @@ Não edite as seções de versão à mão.
 - Acessibilidade: itens do índice são botões reais, botões só com ícone têm `aria-label`/tooltip, foco visível e suporte a `prefers-reduced-motion`.
 - Camadas (z-index) do codex e do toast derivam das variáveis CSS do Foundry, mantendo janelas e notificações por cima.
 - A busca de jogadores não considera mais texto dentro de segredos nativos não revelados (section.secret).
+- Uma revelação recebida durante a renderização do Codex não é mais marcada como lida sem ter sido exibida; o Codex renderiza de novo após a renderização em curso.
 
 ### Security
 

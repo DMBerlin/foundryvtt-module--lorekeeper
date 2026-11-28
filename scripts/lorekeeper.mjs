@@ -8,6 +8,7 @@ import {
 } from "./constants.mjs";
 import { LorekeeperBlockModel } from "./data/block-model.mjs";
 import {
+  dropLegacyReadState,
   getEntryById,
   getRootFolderId,
   getUnreadCounts,
@@ -240,6 +241,7 @@ Hooks.once("ready", async () => {
     resolveEntry: entryId => getEntryById(entryId)
   });
   await syncWorldLanguage();
+  await dropLegacyReadState().catch(err => console.error(`${MODULE_ID} | Failed to drop legacy read state`, err));
   updateControlBadge();
   console.log(`${MODULE_ID} | Lorekeeper v${game.modules.get(MODULE_ID)?.version ?? "?"} ready.`);
 });

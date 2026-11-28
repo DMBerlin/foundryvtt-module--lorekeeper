@@ -89,7 +89,7 @@ for every available token.
 | Entry | `JournalEntry` with `flags.lorekeeper.isCodexEntry` | metadata in `flags.lorekeeper` |
 | Block | `JournalEntryPage` of type `lorekeeper.block` | `system.content`, `system.inGameDate`, `system.revealedAt`, `system.overrides` |
 | Revealed | `ownership.default` (`NONE` or `OBSERVER`) | entry and page |
-| Unread | `user.flags.lorekeeper.lastRead[entryId]` | compared with `flags.lorekeeper.lastRevealedAt` |
+| Unread | `user.flags.lorekeeper.readRevisions[entryId]` | compared with `flags.lorekeeper.lastRevealedAt` |
 
 Architecture decisions are recorded in [docs/DESIGN_DECISIONS.md](docs/DESIGN_DECISIONS.md).
 
