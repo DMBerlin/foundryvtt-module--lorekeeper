@@ -2,7 +2,8 @@
   "LOREKEEPER": {
     "Title": "Lorekeeper",
     "Controls": {
-      "Open": "Abrir Codex Lorekeeper"
+      "Open": "Abrir Codex Lorekeeper",
+      "Close": "Fechar Codex do Lorekeeper"
     },
     "Tabs": {
       "journal": "Diário",
@@ -111,7 +112,6 @@
       "Traits": "Pistas, Traços & Fraquezas Observadas",
       "TraitLabel": "Rótulo (ex.: Fraqueza)",
       "TraitText": "Detalhe descoberto pelo grupo...",
-      "IsHandout": "Marcar como Handout / Prop",
       "Tags": "Tags (separadas por vírgula)",
       "TagsPlaceholder": "ex.: capital, nobreza",
       "PrepTagsPlaceholder": "ex.: ep01, sessao-02",
@@ -121,7 +121,8 @@
       "OverrideSubtitle": "Novo Subtítulo",
       "OverrideImage": "Nova Imagem",
       "OverrideStatus": "Novo Status",
-      "OverrideStatusPlaceholder": "vivo / desaparecido / morto..."
+      "OverrideStatusPlaceholder": "vivo / desaparecido / morto...",
+      "ImageOverriddenHint": "Um bloco revelado substitui esta imagem no momento; os jogadores veem a substituição."
     },
     "Editor": {
       "EntryTitle": "Entrada do Lorekeeper",
@@ -151,7 +152,9 @@
       "AddTrait": "Adicionar Traço",
       "CycleObjective": "Alternar estado do objetivo",
       "Close": "Fechar",
-      "SearchPlaceholder": "Buscar no codex..."
+      "SearchPlaceholder": "Buscar no codex...",
+      "Remove": "Remover",
+      "Search": "Buscar"
     },
     "Labels": {
       "Unread": "Atualização não lida",
@@ -161,7 +164,9 @@
       "FutureOverrides": "Evolução futura",
       "FutureOverridesHint": "Blocos trancados possuem alterações futuras de identidade (o cabeçalho exibe o último bloco revelado).",
       "HasOverrides": "Altera identidade",
-      "PlayerPreviewActive": "Modo Jogador"
+      "PlayerPreviewActive": "Modo Jogador",
+      "Index": "Índice de entradas",
+      "Sections": "Seções do codex"
     },
     "Empty": {
       "NoEntries": "Nenhuma entrada disponível nesta seção ainda.",
@@ -178,6 +183,14 @@
     },
     "Toast": {
       "Updated": "Lorekeeper Atualizado — {tab}: {name}"
+    },
+    "Sheets": {
+      "Block": "Bloco do Lorekeeper"
+    }
+  },
+  "TYPES": {
+    "JournalEntryPage": {
+      "lorekeeper.block": "Bloco do Lorekeeper"
     }
   }
 }

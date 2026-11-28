@@ -2,7 +2,8 @@
   "LOREKEEPER": {
     "Title": "Lorekeeper",
     "Controls": {
-      "Open": "Open Lorekeeper Codex"
+      "Open": "Open Lorekeeper Codex",
+      "Close": "Close Lorekeeper Codex"
     },
     "Tabs": {
       "journal": "Journal",
@@ -111,7 +112,6 @@
       "Traits": "Observed Traits & Weaknesses",
       "TraitLabel": "Label (e.g. Weakness)",
       "TraitText": "Detail observed by the party...",
-      "IsHandout": "Mark as Handout / Prop",
       "Tags": "Tags (comma-separated)",
       "TagsPlaceholder": "e.g. capital, nobility",
       "PrepTagsPlaceholder": "e.g. ep01, session-02",
@@ -121,7 +121,8 @@
       "OverrideSubtitle": "Override Subtitle",
       "OverrideImage": "Override Image",
       "OverrideStatus": "Override Status",
-      "OverrideStatusPlaceholder": "alive / missing / deceased..."
+      "OverrideStatusPlaceholder": "alive / missing / deceased...",
+      "ImageOverriddenHint": "A revealed block currently overrides this image; players see the override."
     },
     "Editor": {
       "EntryTitle": "Lorekeeper Entry",
@@ -151,7 +152,9 @@
       "AddTrait": "Add Trait",
       "CycleObjective": "Cycle objective status",
       "Close": "Close",
-      "SearchPlaceholder": "Search codex..."
+      "SearchPlaceholder": "Search codex...",
+      "Remove": "Remove",
+      "Search": "Search"
     },
     "Labels": {
       "Unread": "Unread update",
@@ -161,7 +164,9 @@
       "FutureOverrides": "Future overrides",
       "FutureOverridesHint": "Locked blocks contain future identity overrides (header currently reflects the latest revealed block).",
       "HasOverrides": "Updates identity",
-      "PlayerPreviewActive": "Player View"
+      "PlayerPreviewActive": "Player View",
+      "Index": "Entry index",
+      "Sections": "Codex sections"
     },
     "Empty": {
       "NoEntries": "No entries available in this section yet.",
@@ -178,6 +183,14 @@
     },
     "Toast": {
       "Updated": "Lorekeeper Updated — {tab}: {name}"
+    },
+    "Sheets": {
+      "Block": "Lorekeeper Block"
+    }
+  },
+  "TYPES": {
+    "JournalEntryPage": {
+      "lorekeeper.block": "Lorekeeper Block"
     }
   }
 }
