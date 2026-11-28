@@ -39,7 +39,7 @@ test: check ## Alias para check
 bundle: check ## Gera o bundle limpo em dist/lorekeeper/ e dist/lorekeeper.zip
 	@rm -rf "$(BUNDLE_DIR)" "$(BUNDLE_ZIP)"
 	@mkdir -p "$(BUNDLE_DIR)"
-	@cp -R module.json README.md lang scripts styles templates "$(BUNDLE_DIR)/"
+	@cp -R module.json README.md assets lang scripts styles templates "$(BUNDLE_DIR)/"
 	@cp module.json "$(DIST_DIR)/module.json"
 	@cd "$(DIST_DIR)" && zip -rq "$(FOUNDRY_MODULE).zip" "$(FOUNDRY_MODULE)"
 	@echo "Bundle pronto: $(BUNDLE_DIR) e $(BUNDLE_ZIP)"

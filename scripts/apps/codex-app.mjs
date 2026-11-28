@@ -222,8 +222,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
         isGM,
         activeTab: this.activeTab,
         hasArtPillar,
-        tabTitle: localize(`LOREKEEPER.Tabs.${this.activeTab}`),
-        tabIcon: TAB_ICONS[this.activeTab]
+        tabTitle: localize(`LOREKEEPER.Tabs.${this.activeTab}`)
       };
 
       if (!entry) {
