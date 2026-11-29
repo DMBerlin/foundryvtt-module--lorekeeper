@@ -319,6 +319,7 @@
   color: inherit;
   font: inherit;
   line-height: inherit;
+  justify-content: flex-start;
   text-align: start;
   cursor: pointer;
 }
@@ -1121,6 +1122,12 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Core styles every button:focus with an outline and glow, even after a mouse click. */
+.lorekeeper-app button:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
 }
 
 .lorekeeper-app :is(button, a, input, select, textarea, [tabindex]):focus-visible {

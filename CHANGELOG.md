@@ -10,6 +10,10 @@ Não edite as seções de versão à mão.
 
 ## Unreleased
 
+### Fixed
+
+- Índice lateral: nomes voltam a ficar alinhados à esquerda e o clique não deixa mais a moldura de foco do core; o contorno de foco aparece só na navegação por teclado.
+
 ## v0.2.1 - 2026-11-29
 
 **Compatibilidade:** Foundry VTT (mínimo 14, verificado 14.370)
