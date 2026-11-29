@@ -55,6 +55,12 @@ export class LorekeeperEntryEditor extends LorekeeperEditorBase {
    */
   #draft = null;
 
+  /**
+   * Form values when the editor first rendered, so a save only writes what changed.
+   * @type {object|undefined}
+   */
+  #base;
+
   constructor({ entryId = null, tab = "journal", onSaved = null, id } = {}) {
     super({ id });
     this.entryId = entryId;
@@ -112,6 +118,15 @@ export class LorekeeperEntryEditor extends LorekeeperEditorBase {
       characterStatuses: options(CHARACTER_STATUSES, "LOREKEEPER.CharacterStatus"),
       characterDispositions: options(CHARACTER_DISPOSITIONS, "LOREKEEPER.Disposition")
     };
+  }
+
+  /** @inheritDoc */
+  async _onFirstRender(context, options) {
+    await super._onFirstRender(context, options);
+    if (!this.entryId) return;
+    this.#syncSubItemsFromDom();
+    const formData = new foundry.applications.ux.FormDataExtended(this.element);
+    this.#base = foundry.utils.deepClone(this.#readForm(formData.object));
   }
 
   /** Keep every unsaved field when the form re-renders to add or remove a sub-item. */
@@ -213,7 +228,7 @@ export class LorekeeperEntryEditor extends LorekeeperEditorBase {
     this.#syncSubItemsFromDom();
     const payload = this.#readForm(formData.object);
     const doc = this.entryId
-      ? await updateEntry(this.entryId, payload)
+      ? await updateEntry(this.entryId, payload, { base: this.#base })
       : await createEntry(this.tab, payload);
     if (doc) this.onSaved?.(doc);
   }

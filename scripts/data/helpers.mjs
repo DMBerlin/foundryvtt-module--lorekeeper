@@ -281,6 +281,57 @@ export function advanceRevision(candidate, current) {
   return cand > cur ? cand : nextRevision(cur, cand);
 }
 
+const isPlainObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const isKeyedList = value => Array.isArray(value) && value.every(item => isPlainObject(item) && typeof item.id === "string");
+const sameValue = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/**
+ * Three-way merge of an editor draft into the current stored data.
+ * Only what the user changed since the editor opened (`base`) overrides `current`,
+ * so concurrent edits to other fields survive a stale save. Objects merge per key,
+ * lists of `{ id }` items merge per item and field (keeping concurrent additions and
+ * honoring concurrent deletions of untouched items), and other values are atomic.
+ * Without a `base` (nothing to compare with) the draft wins.
+ * @param {*} base     Value when the editor opened.
+ * @param {*} draft    Value submitted by the editor.
+ * @param {*} current  Value stored now.
+ * @returns {*}
+ */
+export function mergeEdit(base, draft, current) {
+  if (base === undefined) return draft;
+  if (isPlainObject(draft) && isPlainObject(current)) {
+    const result = { ...current };
+    for (const key of Object.keys(draft)) {
+      result[key] = mergeEdit(isPlainObject(base) ? base[key] : undefined, draft[key], current[key]);
+    }
+    return result;
+  }
+  if (isKeyedList(draft) && isKeyedList(base) && isKeyedList(current)) {
+    return mergeKeyedList(base, draft, current);
+  }
+  return sameValue(draft, base) ? current : draft;
+}
+
+/** @see mergeEdit */
+function mergeKeyedList(base, draft, current) {
+  const baseById = new Map(base.map(item => [item.id, item]));
+  const currentById = new Map(current.map(item => [item.id, item]));
+  const draftIds = new Set(draft.map(item => item.id));
+  const merged = [];
+  for (const item of draft) {
+    const before = baseById.get(item.id);
+    const now = currentById.get(item.id);
+    if (!before) merged.push(item);
+    else if (!now) { if (!sameValue(item, before)) merged.push(item); }
+    else merged.push(mergeEdit(before, item, now));
+  }
+  // Items added elsewhere while the editor was open.
+  for (const item of current) {
+    if (!baseById.has(item.id) && !draftIds.has(item.id)) merged.push(item);
+  }
+  return merged;
+}
+
 /**
  * Resolve a document's effective default ownership level, following
  * `INHERIT` (-1) on embedded pages up to the parent entry.

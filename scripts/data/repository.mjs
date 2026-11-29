@@ -10,6 +10,7 @@ import {
 import {
   advanceRevision,
   matchesSearch,
+  mergeEdit,
   nextRevision,
   normalizeEntryFlags,
   normalizeSubItems,
@@ -266,22 +267,26 @@ export async function createEntry(tab, data) {
  * Update an existing Lorekeeper entry's base metadata (GM only).
  * @param {string} entryId
  * @param {object} data
+ * @param {{ base?: object }} [opts]  Values when the editor opened; only fields changed since
+ *   then are written, so a stale editor does not undo concurrent changes (see `mergeEdit`).
  */
-export async function updateEntry(entryId, data) {
+export async function updateEntry(entryId, data, { base } = {}) {
   if (!game.user?.isGM) throw new Error("Only GMs can update Lorekeeper entries.");
-  return withEntryLock(entryId, () => writeEntry(entryId, data));
+  return withEntryLock(entryId, () => writeEntry(entryId, data, base));
 }
 
-async function writeEntry(entryId, data) {
+async function writeEntry(entryId, data, base) {
   const doc = game.journal.get(entryId);
   if (!doc) return null;
   const current = doc.flags[MODULE_ID] ?? {};
-  const merged = normalizeEntryFlags({ ...current, ...data, tab: current.tab }, current.tab);
-  // Reveals own the revision; omitting it lets the flag merge keep the stored value.
+  const edit = mergeEdit(base, data, { ...current, name: doc.name });
+  const merged = normalizeEntryFlags({ ...edit, tab: current.tab }, current.tab);
+  // Reveals own the revisions; omitting them lets the flag merge keep the stored values.
   delete merged.lastRevealedAt;
+  delete merged.name;
 
   return doc.update({
-    name: String(data.name ?? doc.name).trim() || doc.name,
+    name: String(edit.name ?? doc.name).trim() || doc.name,
     [`flags.${MODULE_ID}`]: merged
   });
 }
@@ -366,6 +371,13 @@ async function revealEntry(entryId, revealed, { silent = false } = {}) {
  */
 export async function reorderEntry(entryId, direction) {
   if (!game.user?.isGM) return;
+  const tab = game.journal.get(entryId)?.flags?.[MODULE_ID]?.tab;
+  if (!tab) return;
+  // Sorting rewrites the whole tab, so moves in the same tab queue behind each other.
+  return withEntryLock(`tab:${tab}`, () => moveEntry(entryId, direction));
+}
+
+async function moveEntry(entryId, direction) {
   const target = game.journal.get(entryId);
   if (!target || !isCodexJournal(target)) return;
   const tab = target.flags[MODULE_ID].tab;
@@ -424,16 +436,23 @@ export async function createBlock(entryId, data) {
  * @param {string} entryId
  * @param {string} blockId
  * @param {object} data
+ * @param {{ base?: object }} [opts]  Values when the editor opened (see `updateEntry`).
  */
-export async function updateBlock(entryId, blockId, data) {
+export async function updateBlock(entryId, blockId, data, { base } = {}) {
   if (!game.user?.isGM) return null;
-  return withEntryLock(entryId, () => writeBlock(entryId, blockId, data));
+  return withEntryLock(entryId, () => writeBlock(entryId, blockId, data, base));
 }
 
-async function writeBlock(entryId, blockId, data) {
+async function writeBlock(entryId, blockId, draft, base) {
   const doc = game.journal.get(entryId);
   const page = doc?.pages.get(blockId);
   if (!page) return null;
+  const data = mergeEdit(base, draft, {
+    name: page.name,
+    inGameDate: page.system.inGameDate ?? "",
+    content: page.system.content ?? "",
+    overrides: { ...page.system.overrides }
+  });
 
   return page.update({
     name: String(data.name ?? page.name).trim() || page.name,
@@ -505,6 +524,10 @@ async function revealBlock(entryId, blockId, revealed, { silent = false } = {}) 
  */
 export async function reorderBlock(entryId, blockId, direction) {
   if (!game.user?.isGM) return;
+  return withEntryLock(entryId, () => moveBlock(entryId, blockId, direction));
+}
+
+async function moveBlock(entryId, blockId, direction) {
   const doc = game.journal.get(entryId);
   if (!doc) return;
   const blocks = sortBlocks([...doc.pages.values()].filter(p => p.type === BLOCK_PAGE_TYPE));

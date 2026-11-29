@@ -32,6 +32,15 @@ export class LorekeeperBlockEditor extends LorekeeperEditorBase {
     return this.openSingleton(`block:${target}`, () => new this({ ...opts, id: `lorekeeper-block-editor-${target}` }));
   }
 
+  /**
+   * Values when the editor first rendered, so a save only writes what changed.
+   * @type {object|undefined}
+   */
+  #base;
+
+  /** Stored content shown on open; ProseMirror may re-serialize it without user edits. */
+  #initialContent = "";
+
   constructor({ entryId, blockId = null, onSaved = null, id } = {}) {
     super({ id });
     this.entryId = entryId;
@@ -45,9 +54,10 @@ export class LorekeeperBlockEditor extends LorekeeperEditorBase {
     );
   }
 
-  async _prepareContext() {
+  async _prepareContext(options) {
     const entry = getEntryById(this.entryId);
     const block = this.blockId ? entry?.blocks.find(b => b.id === this.blockId) : null;
+    if (options.isFirstRender) this.#initialContent = block?.content ?? "";
     return {
       idPrefix: this.id,
       isEdit: Boolean(block),
@@ -58,12 +68,33 @@ export class LorekeeperBlockEditor extends LorekeeperEditorBase {
     };
   }
 
-  static async #onSubmit(_ev, _form, formData) {
-    const raw = foundry.utils.expandObject(formData.object);
-    const pm = this.element.querySelector("prose-mirror[name='content']");
-    const content = pm ? pm.value : String(raw.content ?? "");
+  /** @inheritDoc */
+  async _onFirstRender(context, options) {
+    await super._onFirstRender(context, options);
+    if (!this.blockId) return;
+    const formData = new foundry.applications.ux.FormDataExtended(this.element);
+    this.#base = this.#readPayload(formData.object, this.#initialContent);
+  }
 
-    const payload = {
+  /**
+   * Current editor content. An untouched editor reports the stored HTML, so a save that
+   * only changed metadata does not rewrite (or revert) the content.
+   * @param {object} raw  Expanded form data.
+   */
+  #readContent(raw) {
+    const pm = this.element.querySelector("prose-mirror[name='content']");
+    if (!pm) return String(raw.content ?? "");
+    const edited = pm.isDirty() || Boolean(pm.querySelector(":scope > .source-editor"));
+    return edited ? pm.value : this.#initialContent;
+  }
+
+  /**
+   * @param {object} object   Flat form data.
+   * @param {string} content
+   */
+  #readPayload(object, content) {
+    const raw = foundry.utils.expandObject(object);
+    return {
       name: String(raw.name ?? "").trim(),
       inGameDate: String(raw.inGameDate ?? "").trim(),
       content,
@@ -74,9 +105,13 @@ export class LorekeeperBlockEditor extends LorekeeperEditorBase {
         status: String(raw.overrides?.status ?? "").trim()
       }
     };
+  }
 
+  static async #onSubmit(_ev, _form, formData) {
+    const content = this.#readContent(foundry.utils.expandObject(formData.object));
+    const payload = this.#readPayload(formData.object, content);
     const result = this.blockId
-      ? await updateBlock(this.entryId, this.blockId, payload)
+      ? await updateBlock(this.entryId, this.blockId, payload, { base: this.#base })
       : await createBlock(this.entryId, payload);
 
     if (result) this.onSaved?.(result);

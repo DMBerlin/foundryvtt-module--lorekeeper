@@ -5,6 +5,7 @@ import {
   groupEntriesForIndex,
   isEntryUnread,
   matchesSearch,
+  mergeEdit,
   nextRevision,
   normalizeEntryFlags,
   normalizeSubItems,
@@ -268,4 +269,39 @@ test("toggleSecretSection flips only the targeted secret, from the stored markup
   assert.match(toggleSecretSection(html, "secret-b"), /<section class="secret" id="secret-b">/);
   assert.equal(toggleSecretSection(html, "secret-zzz"), html);
   assert.equal(toggleSecretSection('<section class="note" id="x"></section>', "x"), '<section class="note" id="x"></section>');
+});
+
+test("mergeEdit writes only fields changed since the editor opened", () => {
+  const base = { name: "Old", subtitle: "S", tags: ["a"], tabData: { giverName: "G", priority: "main" } };
+  const draft = { name: "New", subtitle: "S", tags: ["a"], tabData: { giverName: "G", priority: "main" } };
+  const current = { name: "Old", subtitle: "Changed elsewhere", tags: ["a", "b"], tab: "quests",
+    tabData: { giverName: "G2", priority: "main", questStatus: "done" } };
+  assert.deepEqual(mergeEdit(base, draft, current), {
+    name: "New", subtitle: "Changed elsewhere", tags: ["a", "b"], tab: "quests",
+    tabData: { giverName: "G2", priority: "main", questStatus: "done" }
+  });
+  assert.deepEqual(mergeEdit(undefined, draft, current), draft);
+});
+
+test("mergeEdit merges keyed sub-items per item and field", () => {
+  const base = [
+    { id: "a", text: "A", status: "active", revealed: false },
+    { id: "b", text: "B", status: "active", revealed: true },
+    { id: "c", text: "C", status: "active", revealed: true }
+  ];
+  const draft = [
+    { id: "a", text: "A edited", status: "active", revealed: false },
+    { id: "c", text: "C", status: "active", revealed: true },
+    { id: "n", text: "New", status: "active", revealed: true }
+  ];
+  const current = [
+    { id: "a", text: "A", status: "completed", revealed: true },
+    { id: "b", text: "B", status: "active", revealed: true },
+    { id: "x", text: "Added elsewhere", status: "active", revealed: true }
+  ];
+  assert.deepEqual(mergeEdit(base, draft, current), [
+    { id: "a", text: "A edited", status: "completed", revealed: true },
+    { id: "n", text: "New", status: "active", revealed: true },
+    { id: "x", text: "Added elsewhere", status: "active", revealed: true }
+  ]);
 });
