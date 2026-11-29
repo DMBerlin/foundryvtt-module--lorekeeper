@@ -484,6 +484,21 @@ try {
       assert.deepEqual(state, { toast: false, unread: false, read: readBefore });
     });
 
+    await step("overlapping read writes keep every block marker", async () => {
+      const kept = await player.page.evaluate(async t => {
+        const key = `flags.lorekeeper.readRevisions.${t.id}`;
+        const before = game.user.getFlag("lorekeeper", "readRevisions")?.[t.id];
+        await Promise.all([
+          window.lkRepo.markEntryRead(t.id, { entry: 0, blocks: [["probeA", 1]] }),
+          window.lkRepo.markEntryRead(t.id, { entry: 0, blocks: [["probeB", 1]] })
+        ]);
+        const ids = (game.user.getFlag("lorekeeper", "readRevisions")?.[t.id]?.blocks ?? []).map(([id]) => id);
+        await game.user.update({ [key]: before });
+        return ["probeA", "probeB"].every(id => ids.includes(id));
+      }, target);
+      assert.equal(kept, true);
+    });
+
     await step("GM reveal notifies the player and re-renders the codex", async () => {
       await page.evaluate(async t => {
         const { setBlockRevealed } = await import("/modules/lorekeeper/scripts/data/repository.mjs");

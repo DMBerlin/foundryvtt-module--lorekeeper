@@ -223,11 +223,15 @@ export async function markEntryRead(entryId, marker) {
   if (!doc || !game.user) return false;
   const seen = marker ?? getEntryById(entryId)?.readMarker;
   if (!seen) return false;
-  const stored = game.user.getFlag(MODULE_ID, READ_FLAG)?.[entryId];
-  const { marker: next, changed } = mergeReadMarker(stored, seen);
-  if (!changed || (next.entry <= 0 && !next.blocks.length)) return false;
-  await game.user.update({ [`flags.${MODULE_ID}.${READ_FLAG}.${entryId}`]: next });
-  return true;
+  // Each write replaces the stored block list, so queue them and merge with what the
+  // previous write stored; otherwise overlapping reads could drop a block already seen.
+  return withEntryLock(`read:${entryId}`, async () => {
+    const stored = game.user.getFlag(MODULE_ID, READ_FLAG)?.[entryId];
+    const { marker: next, changed } = mergeReadMarker(stored, seen);
+    if (!changed || (next.entry <= 0 && !next.blocks.length)) return false;
+    await game.user.update({ [`flags.${MODULE_ID}.${READ_FLAG}.${entryId}`]: next });
+    return true;
+  });
 }
 
 /**
