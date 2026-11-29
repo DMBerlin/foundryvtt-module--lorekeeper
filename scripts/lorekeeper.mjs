@@ -12,7 +12,9 @@ import {
   getEntryById,
   getRootFolderId,
   getUnreadCounts,
-  isCodexJournal
+  isCodexJournal,
+  stampNativeGrant,
+  trackNativeGrant
 } from "./data/repository.mjs";
 import { localize, syncWorldLanguage } from "./i18n.mjs";
 import { themeRegistry } from "./themes/registry.mjs";
@@ -243,6 +245,16 @@ for (const hookName of ["createJournalEntry", "updateJournalEntry", "deleteJourn
     if (!isCodexJournal(doc)) return;
     appInstance?.refreshFromHook();
     updateControlBadge();
+  });
+}
+
+// Native ownership grants (Foundry's ownership dialog) get a reveal revision like Lorekeeper reveals.
+for (const documentName of ["JournalEntry", "JournalEntryPage"]) {
+  Hooks.on(`preUpdate${documentName}`, (doc, changes) => trackNativeGrant(doc, changes));
+  Hooks.on(`update${documentName}`, (doc, _changes, _options, userId) => {
+    if (userId !== game.user?.id) return;
+    stampNativeGrant(doc, { silent: appInstance?.silentMode })
+      .catch(err => console.error(`${MODULE_ID} | Failed to stamp ownership grant`, err));
   });
 }
 

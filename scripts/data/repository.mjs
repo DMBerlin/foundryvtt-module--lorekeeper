@@ -532,6 +532,62 @@ async function revealBlock(entryId, blockId, revealed, { silent = false } = {}) 
   if (!silent) emitRevealNotification(entryId, blockId);
 }
 
+/** Non-GM users who can currently see a codex entry or block. */
+function playerViewers(doc) {
+  return game.users.filter(u => !u.isGM && doc.testUserPermission(u, "OBSERVER")).map(u => u.id);
+}
+
+const viewersBeforeUpdate = new Map();
+
+/**
+ * Remember who could see a codex document before a GM ownership change made on this
+ * client that does not come with a revision (i.e. from Foundry's own ownership dialog),
+ * so `stampNativeGrant` can tell whether someone gained access.
+ * @param {JournalEntry|JournalEntryPage} doc
+ * @param {object} changes
+ */
+export function trackNativeGrant(doc, changes) {
+  if (!game.user?.isGM || !foundry.utils.hasProperty(changes, "ownership")) return;
+  const isEntry = doc.documentName === "JournalEntry";
+  if (isEntry ? !isCodexJournal(doc) : doc.type !== BLOCK_PAGE_TYPE) return;
+  const revisionKey = isEntry ? `flags.${MODULE_ID}.entryRevealedAt` : "system.revealedAt";
+  if (foundry.utils.hasProperty(changes, revisionKey)) return;
+  viewersBeforeUpdate.set(doc.uuid, playerViewers(doc));
+}
+
+/**
+ * Give a native ownership grant the same revision a Lorekeeper reveal would, so users who
+ * just gained access to an entry or block see it as new and get the toast.
+ * @param {JournalEntry|JournalEntryPage} doc
+ * @param {{ silent?: boolean }} [opts]
+ */
+export async function stampNativeGrant(doc, { silent = false } = {}) {
+  const before = viewersBeforeUpdate.get(doc.uuid);
+  if (!before) return;
+  viewersBeforeUpdate.delete(doc.uuid);
+  if (!playerViewers(doc).some(id => !before.includes(id))) return;
+  const isEntry = doc.documentName === "JournalEntry";
+  const entryId = isEntry ? doc.id : doc.parent?.id;
+  if (!entryId) return;
+  await withEntryLock(entryId, async () => {
+    const entry = game.journal.get(entryId);
+    if (!entry) return;
+    const flags = entry.flags[MODULE_ID] ?? {};
+    const revision = nextRevision(flags.lastRevealedAt);
+    const updateData = { [`flags.${MODULE_ID}.lastRevealedAt`]: revision };
+    if (isEntry) {
+      updateData[`flags.${MODULE_ID}.entryRevealedAt`] = revision;
+    } else {
+      await doc.update({ "system.revealedAt": revision });
+      if (flags.entryRevealedAt === undefined) {
+        updateData[`flags.${MODULE_ID}.entryRevealedAt`] = Number(flags.lastRevealedAt ?? 0) || 0;
+      }
+    }
+    await entry.update(updateData);
+  });
+  if (!silent) emitRevealNotification(entryId, isEntry ? undefined : doc.id);
+}
+
 /**
  * Reorder a progressive block up or down inside its entry (GM only).
  * @param {string} entryId

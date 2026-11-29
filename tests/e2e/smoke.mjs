@@ -499,6 +499,26 @@ try {
       assert.equal(kept, true);
     });
 
+    await step("a native ownership grant notifies the player and marks the block new", async () => {
+      await player.page.evaluate(() => foundry.applications.instances.get("lorekeeper-codex")?.close({ animate: false }));
+      const blockId = await page.evaluate(async ({ t, player }) => {
+        const repo = await import("/modules/lorekeeper/scripts/data/repository.mjs");
+        const user = game.users.getName(player);
+        const block = await repo.createBlock(t.id, { name: "Granted natively" });
+        await block.update({ [`ownership.${user.id}`]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER });
+        return block.id;
+      }, { t: target, player: PLAYER });
+      await player.page.waitForSelector(".lorekeeper-toast", { timeout: 5000 });
+      const state = await player.page.evaluate(async ({ t, blockId }) => {
+        const view = window.lkRepo.getEntryById(t.id);
+        const result = { unread: view.unread, isNew: view.blocks.find(b => b.id === blockId)?.isNew };
+        document.querySelectorAll(".lorekeeper-toast").forEach(el => el.remove());
+        await game.modules.get("lorekeeper").api.openEntry(t.tab, t.id);
+        return result;
+      }, { t: target, blockId });
+      assert.deepEqual(state, { unread: true, isNew: true });
+    });
+
     await step("GM reveal notifies the player and re-renders the codex", async () => {
       await page.evaluate(async t => {
         const { setBlockRevealed } = await import("/modules/lorekeeper/scripts/data/repository.mjs");
