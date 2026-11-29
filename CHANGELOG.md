@@ -10,6 +10,10 @@ Não edite as seções de versão à mão.
 
 ## Unreleased
 
+## v0.3.0 - 2026-11-29
+
+**Compatibilidade:** Foundry VTT (mínimo 14, verificado 14.370)
+
 ### Added
 
 - Índice lateral: cada aba mostra a regra de agrupamento, e o Mestre cria entradas direto num grupo pelo + (campo rápido ou editor completo com Shift+clique), cria e renomeia grupos em Personagens e Diário, e move entradas entre grupos arrastando ou por Mover para grupo…

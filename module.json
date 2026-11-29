@@ -2,7 +2,7 @@
   "id": "lorekeeper",
   "title": "Lorekeeper",
   "description": "A system-agnostic, fullscreen living campaign codex for Foundry VTT v14+ featuring progressive revelation, five structured tabs (Journal, Quest Log, Discoveries, Threats, Characters), and extensible themes.",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "authors": [
     {
       "name": "Daniel Berlin",
@@ -53,5 +53,5 @@
   "readme": "https://github.com/DMBerlin/foundryvtt-module--lorekeeper/blob/main/README.md",
   "changelog": "https://github.com/DMBerlin/foundryvtt-module--lorekeeper/blob/main/CHANGELOG.md",
   "manifest": "https://github.com/DMBerlin/foundryvtt-module--lorekeeper/releases/latest/download/module.json",
-  "download": "https://github.com/DMBerlin/foundryvtt-module--lorekeeper/releases/download/v0.2.2/module.zip"
+  "download": "https://github.com/DMBerlin/foundryvtt-module--lorekeeper/releases/download/v0.3.0/module.zip"
 }
