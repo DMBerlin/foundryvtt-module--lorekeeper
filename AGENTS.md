@@ -30,7 +30,7 @@ Este documento instrumentaliza qualquer agente ou modelo de IA (Gemini, Claude, 
   - **Grid Horizontal Invariante:** o layout mantém trilhas fixas nas 5 abas (`215px` índice agrupado | coluna de leitura | `320px` espaço do pilar de arte) para **zero salto horizontal** ao trocar entre abas com e sem pilar de arte.
   - **Modais Singleton:** `LorekeeperEntryEditor` e `LorekeeperBlockEditor` estendem `LorekeeperEditorBase` (`scripts/apps/editor-base.mjs`) e devem ser abertos via `.open(...)`, que usa registro síncrono para impedir janelas duplicadas.
   - **Sheet Nativa:** `LorekeeperBlockPageSheet` (`scripts/apps/block-page-sheet.mjs`) renderiza/edita páginas `lorekeeper.block` no journal nativo do Foundry.
-  - **Teclado:** `Shift+C` abre/fecha; `Esc` é uma keybinding (`closeCodex`, precedência `PRIORITY`) que só fecha o codex quando nenhuma janela/menu do core consumiria a tecla.
+  - **Teclado:** `Shift+L` abre/fecha (Shift+C é do `core.focusChat` no v14); `Esc` é uma keybinding (`closeCodex`, precedência `PRIORITY`) que só fecha o codex quando nenhuma janela/menu do core consumiria a tecla.
 - **Idioma & Localização (`scripts/i18n.mjs`):**
   - Todo texto visível em `.hbs` deve usar `{{lkLocalize "LOREKEEPER...."}}` e em `.mjs` usar `localize` / `format` / `hasKey` de `scripts/i18n.mjs`.
   - A configuração `language` (`scope: "world"`) permite ao GM definir o idioma para toda a mesa (`auto`, `pt-BR`, `en`).

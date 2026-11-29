@@ -181,10 +181,10 @@ Hooks.once("init", () => {
     default: true
   });
 
-  // Keybinding: Shift + C
+  // Shift+L: Shift+C belongs to core.focusChat (PRIORITY) in v14.
   game.keybindings.register(MODULE_ID, "toggleCodex", {
     name: "LOREKEEPER.Controls.Open",
-    editable: [{ key: "KeyC", modifiers: ["Shift"] }],
+    editable: [{ key: "KeyL", modifiers: ["Shift"] }],
     onDown: () => {
       toggleLorekeeper();
       return true;
@@ -213,7 +213,7 @@ Hooks.once("init", () => {
 });
 
 // Scene Control button under Notes. Button tools only exist while a scene canvas
-// is ready; the Shift+C keybinding works everywhere.
+// is ready; the Shift+L keybinding works everywhere.
 Hooks.on("getSceneControlButtons", controls => {
   const notes = controls.notes;
   if (!notes?.tools) return;

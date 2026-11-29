@@ -58,6 +58,7 @@ Não edite as seções de versão à mão.
 - Em telas estreitas o Codex recolhe a coluna de arte e, abaixo de 720px, empilha o índice sobre o texto.
 - Conceder acesso pela janela de permissões nativa do Foundry conta como revelação só para quem ganhou acesso: a entrada/bloco aparece como novo e notifica esses jogadores, sem marcar de novo para quem já tinha lido.
 - Marcações de leitura simultâneas da mesma entrada entram em fila e não apagam mais blocos já vistos.
+- Atalho padrão para abrir o Codex passa a ser Shift+L, pois Shift+C é do atalho nativo de focar o chat no v14 e impedia o Codex de abrir.
 
 ### Security
 

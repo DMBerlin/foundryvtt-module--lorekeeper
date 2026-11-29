@@ -62,6 +62,34 @@ try {
     return [...game.keybindings.actions.keys()].filter(k => k.startsWith("lorekeeper"));
   }).then(keys => assert.deepEqual(keys.sort(), ["lorekeeper.closeCodex", "lorekeeper.toggleCodex"])));
 
+  await step("the default toggle shortcut is free in core and opens and closes the codex", async () => {
+    const clash = await page.evaluate(() => {
+      const [binding] = game.keybindings.get("lorekeeper", "toggleCodex");
+      const same = b => b.key === binding.key && [...(b.modifiers ?? [])].sort().join() === [...(binding.modifiers ?? [])].sort().join();
+      return [...game.keybindings.actions].filter(([action, cfg]) => action.startsWith("core.")
+        && [...(cfg.editable ?? []), ...(cfg.uneditable ?? [])].some(same)).map(([action]) => action);
+    });
+    assert.deepEqual(clash, []);
+    // Windows that other modules open after login (e.g. a search palette) would take the keys,
+    // so wait until none has been open for a second.
+    for (let quiet = 0, tries = 0; quiet < 2 && tries < 20; tries++) {
+      const closed = await page.evaluate(async () => {
+        let count = 0;
+        for (const app of foundry.applications.instances.values()) {
+          if (app.rendered && app.hasFrame) { await app.close({ animate: false }); count++; }
+        }
+        document.activeElement?.blur();
+        return count;
+      });
+      quiet = closed ? 0 : quiet + 1;
+      await page.waitForTimeout(500);
+    }
+    await page.keyboard.press("Shift+KeyL");
+    await page.waitForSelector(CODEX, { timeout: 5000 });
+    await page.keyboard.press("Shift+KeyL");
+    await page.waitForSelector(CODEX, { state: "detached", timeout: 5000 });
+  });
+
   await step("seed demo data", () => page.evaluate(async () => {
     const api = game.modules.get("lorekeeper").api;
     await api.clearDemoData();
