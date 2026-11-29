@@ -45,18 +45,24 @@ function actionAccepts(action, context) {
 }
 
 /**
- * Whether core would hand this keydown to one of this module's keybindings, using the
- * same key lookup order and matching rules, so a physical match that core resolves to
- * another action (e.g. a logical key in universal mode) is not treated as ours.
+ * Run the first Lorekeeper keybinding that core would match for this keydown, using
+ * core's key lookup order and matching rules (so a physical match that core resolves to
+ * another key in universal mode is not ours). Used while core is shielded from the event,
+ * so a binding that shares its key with a core action (e.g. Delete) still works without
+ * letting the core action reach hidden placeables.
  * @param {KeyboardEvent} event
- * @returns {boolean}
+ * @returns {boolean} Whether a Lorekeeper action handled the event.
  */
-export function dispatchesModuleBinding(event) {
+export function runModuleBinding(event) {
   const { KeyboardManager } = foundry.helpers.interaction;
   const context = KeyboardManager.getKeyboardEventContext(event);
   for (const key of lookupKeys(context)) {
     const hits = (game.keybindings.activeKeys.get(key) ?? []).filter(action => actionAccepts(action, context));
-    if (hits.length) return hits.some(action => action.action.startsWith(`${MODULE_ID}.`));
+    if (!hits.length) continue;
+    for (const action of hits) {
+      if (action.action.startsWith(`${MODULE_ID}.`) && action.onDown?.(context)) return true;
+    }
+    return false;
   }
   return false;
 }

@@ -323,11 +323,21 @@ try {
     await page.waitForTimeout(400);
     const result = await page.evaluate(async ({ id, sel }) => {
       await foundry.applications.instances.get("lk-shield-probe")?.close({ animate: false });
+      return { exists: canvas.scene.drawings.has(id), codex: Boolean(document.querySelector(sel)) };
+    }, { id: drawingId, sel: CODEX });
+
+    // A Lorekeeper binding sharing its key with a core action runs without the core action.
+    await page.evaluate(() => game.keybindings.set("lorekeeper", "toggleCodex", [{ key: "Delete" }]));
+    await page.keyboard.press("Delete");
+    await page.waitForSelector(CODEX, { state: "detached", timeout: 3000 }).catch(() => {});
+    const rebound = await page.evaluate(async ({ id, sel }) => {
       const state = { exists: canvas.scene.drawings.has(id), codex: Boolean(document.querySelector(sel)) };
+      await game.keybindings.set("lorekeeper", "toggleCodex", undefined);
       await canvas.scene.drawings.get(id)?.delete();
+      await game.modules.get("lorekeeper").api.open();
       return state;
     }, { id: drawingId, sel: CODEX });
-    assert.deepEqual(result, { exists: true, codex: true });
+    assert.deepEqual({ result, rebound }, { result: { exists: true, codex: true }, rebound: { exists: true, codex: false } });
   });
 
   await step("a failed fullscreen render releases the workspace", async () => {

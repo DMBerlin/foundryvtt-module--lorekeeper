@@ -24,7 +24,7 @@ import {
 import { LorekeeperEntryEditor } from "./entry-editor.mjs";
 import { LorekeeperBlockEditor } from "./block-editor.mjs";
 import { format, hasKey, localize } from "../i18n.mjs";
-import { dispatchesModuleBinding } from "../keyboard.mjs";
+import { runModuleBinding } from "../keyboard.mjs";
 import { applyTheme } from "../themes/registry.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -221,8 +221,9 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
    * Core's KeyboardManager listens on `window`, and buttons outside a form do not count as
    * focused inputs, so canvas shortcuts (Delete, undo, arrows...) would act on hidden
    * placeables. Stopping propagation at `document` keeps native key behavior (Tab, Enter)
-   * and element-level handlers of any window, while only ESC, typing in fields and the
-   * Lorekeeper keybindings reach core. Fullscreen is modal over the workspace.
+   * and element-level handlers of any window, while only ESC and typing in fields reach
+   * core. Lorekeeper keybindings are run here instead, so a shared key never also triggers
+   * a core action. Fullscreen is modal over the workspace.
    * @param {KeyboardEvent} event
    */
   #onShieldedKey = event => {
@@ -233,9 +234,9 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (event.key === "Escape" || event.isComposing || game.keyboard?.hasFocus) return;
     const { KeyboardManager } = foundry.helpers.interaction;
     if (Object.values(KeyboardManager.MODIFIER_CODES).some(codes => codes.includes(event.code))) return;
-    if (dispatchesModuleBinding(event)) return;
     this.#shieldedKeys.add(event.code);
     event.stopPropagation();
+    if (runModuleBinding(event)) event.preventDefault();
   };
 
   /**
