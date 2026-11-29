@@ -62,16 +62,15 @@ function hasCanvasDismissal() {
   if (!canvas?.ready || game.view !== "game") return false;
   const mode = game.settings.get(MODULE_ID, SETTINGS.DISPLAY_MODE);
   if (mode !== DISPLAY_MODES.OVERLAY) return false;
+  // Core only asks the active layer, so mirror its branches instead of scanning every layer.
   const layer = canvas.activeLayer;
-  const controlsObjects = game.user.isGM
-    && layer instanceof foundry.canvas.layers.PlaceablesLayer
-    && layer.controlled.length > 0;
-  return Boolean(
-    controlsObjects ||
-    canvas.tokens?._placementContext ||
-    canvas.tokens?._movementPlanningContext ||
-    canvas.regions?._placementContext
-  );
+  const { PlaceablesLayer, RegionLayer, TokenLayer } = foundry.canvas.layers;
+  if (layer instanceof TokenLayer) {
+    if (layer._placementContext || canvas.regions?._placementContext || layer._movementPlanningContext) return true;
+  } else if (layer instanceof RegionLayer && layer._placementContext) {
+    return true;
+  }
+  return Boolean(game.user.isGM && layer instanceof PlaceablesLayer && layer.controlled.length > 0);
 }
 
 /**
