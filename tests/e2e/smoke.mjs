@@ -123,6 +123,47 @@ try {
     if (changed !== 2 || revealed !== 2) throw new Error(`objectives changed ${changed}/2, secrets revealed ${revealed}/2`);
   }));
 
+  await step("a stale entry editor save keeps concurrent objective changes", () => page.evaluate(async () => {
+    const repo = await import("/modules/lorekeeper/scripts/data/repository.mjs");
+    const { LorekeeperEntryEditor } = await import("/modules/lorekeeper/scripts/apps/entry-editor.mjs");
+    const quest = game.journal.find(j => j.flags.lorekeeper?.demo && j.flags.lorekeeper.tabData?.objectives?.length);
+    const objective = quest.flags.lorekeeper.tabData.objectives[0];
+    const originalName = quest.name;
+    const editor = LorekeeperEntryEditor.open({ entryId: quest.id });
+    while (!editor.rendered) await new Promise(r => setTimeout(r, 50));
+    await repo.cycleQuestObjective(quest.id, objective.id);
+    const cycled = quest.flags.lorekeeper.tabData.objectives.find(o => o.id === objective.id).status;
+    editor.element.querySelector("[name='name']").value = `${originalName} (edited)`;
+    await editor.submit();
+    await editor.close({ animate: false });
+    const after = { name: quest.name, status: quest.flags.lorekeeper.tabData.objectives.find(o => o.id === objective.id).status };
+    await repo.updateEntry(quest.id, { name: originalName }, { base: { name: after.name } });
+    while (quest.flags.lorekeeper.tabData.objectives.find(o => o.id === objective.id).status !== objective.status) {
+      await repo.cycleQuestObjective(quest.id, objective.id);
+    }
+    if (after.name !== `${originalName} (edited)` || after.status !== cycled) {
+      throw new Error(`stale save: ${JSON.stringify({ after, cycled })}`);
+    }
+  }));
+
+  await step("a stale block editor save keeps a concurrent secret toggle", () => page.evaluate(async () => {
+    const repo = await import("/modules/lorekeeper/scripts/data/repository.mjs");
+    const { LorekeeperBlockEditor } = await import("/modules/lorekeeper/scripts/apps/block-editor.mjs");
+    const entry = game.journal.find(j => j.flags.lorekeeper?.demo && j.pages.size);
+    const pg = entry.pages.contents[0];
+    const original = { name: pg.name, content: pg.system.content };
+    await pg.update({ "system.content": `${original.content}<section class="secret" id="secret-stale"><p>s</p></section>` });
+    const editor = LorekeeperBlockEditor.open({ entryId: entry.id, blockId: pg.id });
+    while (!editor.rendered) await new Promise(r => setTimeout(r, 50));
+    await repo.toggleBlockSecret(pg, "secret-stale");
+    editor.element.querySelector("[name='name']").value = `${original.name} (edited)`;
+    await editor.submit();
+    await editor.close({ animate: false });
+    const after = { name: pg.name, revealed: pg.system.content.includes('class="secret revealed" id="secret-stale"') };
+    await pg.update({ name: original.name, "system.content": original.content });
+    if (after.name !== `${original.name} (edited)` || !after.revealed) throw new Error(`stale save: ${JSON.stringify(after)}`);
+  }));
+
   await step("openEntry lands on its target even with an unrelated search active", async () => {
     const id = await page.evaluate(async () => {
       const app = foundry.applications.instances.get("lorekeeper-codex");
@@ -225,6 +266,53 @@ try {
     await page.evaluate(() => game.modules.get("lorekeeper").api.open());
   });
 
+  await step("fullscreen keeps canvas shortcuts away from hidden placeables", async () => {
+    if (await page.evaluate(() => game.settings.get("lorekeeper", "displayMode")) !== "fullscreen") {
+      return skip("display mode is not fullscreen");
+    }
+    const drawingId = await page.evaluate(async () => {
+      if (!canvas.ready) return null;
+      await foundry.applications.instances.get("lorekeeper-codex")?.close({ animate: false });
+      const [drawing] = await canvas.scene.createEmbeddedDocuments("Drawing", [{
+        x: canvas.dimensions.sceneX, y: canvas.dimensions.sceneY, author: game.user.id,
+        shape: { type: "r", width: 100, height: 100 }, fillType: 1
+      }]);
+      canvas.drawings.activate();
+      await new Promise(r => setTimeout(r, 200));
+      canvas.drawings.get(drawing.id)?.control();
+      await game.modules.get("lorekeeper").api.open();
+      return drawing.id;
+    });
+    if (!drawingId) return skip("canvas is not ready");
+    await page.waitForSelector(`${CODEX} .lk-index-select`);
+    for (const key of ["Delete", "Backspace"]) await page.keyboard.press(key);
+    await page.waitForTimeout(400);
+    const result = await page.evaluate(async ({ id, sel }) => {
+      const state = { exists: canvas.scene.drawings.has(id), codex: Boolean(document.querySelector(sel)) };
+      await canvas.scene.drawings.get(id)?.delete();
+      return state;
+    }, { id: drawingId, sel: CODEX });
+    assert.deepEqual(result, { exists: true, codex: true });
+  });
+
+  await step("a failed fullscreen render releases the workspace", async () => {
+    if (await page.evaluate(() => game.settings.get("lorekeeper", "displayMode")) !== "fullscreen") {
+      return skip("display mode is not fullscreen");
+    }
+    const state = await page.evaluate(async () => {
+      const app = foundry.applications.instances.get("lorekeeper-codex");
+      if (!document.getElementById("interface").inert) throw new Error("workspace was not covered");
+      app._renderHTML = async () => { throw new Error("forced render failure"); };
+      const error = await app.render({ parts: ["detail"] }).then(() => null, err => err.message);
+      delete app._renderHTML;
+      const result = { error: Boolean(error), inert: document.getElementById("interface").inert, rendered: app.rendered };
+      await game.modules.get("lorekeeper").api.open();
+      return result;
+    });
+    assert.deepEqual(state, { error: true, inert: false, rendered: false });
+    await page.waitForSelector(`${CODEX} .lk-index-select`);
+  });
+
   await step("entry editor is a singleton", async () => {
     const count = await page.evaluate(async () => {
       const { LorekeeperEntryEditor } = await import("/modules/lorekeeper/scripts/apps/entry-editor.mjs");
@@ -294,8 +382,13 @@ try {
     await step("player sees no GM controls or locked blocks and marks the entry read", async () => {
       await player.page.evaluate(t => game.modules.get("lorekeeper").api.openEntry(t.tab, t.id), target);
       await player.page.waitForSelector(`${CODEX} article.lk-block`);
-      await player.page.waitForFunction(t => game.user.getFlag("lorekeeper", "readRevisions")?.[t.id]
-        === game.journal.get(t.id).getFlag("lorekeeper", "lastRevealedAt"), target, { timeout: 5000 });
+      await player.page.evaluate(async () => {
+        window.lkRepo = await import("/modules/lorekeeper/scripts/data/repository.mjs");
+      });
+      await player.page.waitForFunction(t => {
+        const { revision, unread } = window.lkRepo.getEntryById(t.id);
+        return revision > 0 && !unread && game.user.getFlag("lorekeeper", "readRevisions")?.[t.id] === revision;
+      }, target, { timeout: 5000 });
       const view = await player.page.evaluate(t => {
         const el = document.querySelector("#lorekeeper-codex");
         return {
@@ -305,6 +398,30 @@ try {
         };
       }, target);
       assert.deepEqual(view, { gmControls: 0, secretButtons: 0, lockedRendered: 0 });
+    });
+
+    await step("a block revealed only to another player neither notifies nor marks unread", async () => {
+      const granted = await page.evaluate(async ({ t, player }) => {
+        const other = game.users.find(u => !u.isGM && u.name !== player);
+        if (!other) return false;
+        const repo = await import("/modules/lorekeeper/scripts/data/repository.mjs");
+        const helpers = await import("/modules/lorekeeper/scripts/data/helpers.mjs");
+        const { emitRevealNotification } = await import("/modules/lorekeeper/scripts/socket.mjs");
+        const entry = game.journal.get(t.id);
+        const block = await repo.createBlock(t.id, { name: "Only for another player" });
+        const revision = helpers.nextRevision(entry.flags.lorekeeper.lastRevealedAt);
+        await block.update({ [`ownership.${other.id}`]: 2, "system.revealedAt": revision });
+        await entry.update({ "flags.lorekeeper.lastRevealedAt": revision });
+        emitRevealNotification(t.id, block.id);
+        return true;
+      }, { t: target, player: PLAYER });
+      if (!granted) return skip("no second player to receive the grant");
+      await player.page.waitForTimeout(1500);
+      const state = await player.page.evaluate(t => ({
+        toast: Boolean(document.querySelector(".lorekeeper-toast")),
+        unread: window.lkRepo.getEntryById(t.id).unread
+      }), target);
+      assert.deepEqual(state, { toast: false, unread: false });
     });
 
     await step("GM reveal notifies the player and re-renders the codex", async () => {
