@@ -682,9 +682,10 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static async #onDeleteBlock(_ev, target) {
-    if (!game.user?.isGM || !this.selectedEntryId) return;
+    // Capture the target before the dialog: the selection can change while it is open.
+    const entryId = this.selectedEntryId;
     const blockId = target.dataset.blockId;
-    if (!blockId) return;
+    if (!game.user?.isGM || !entryId || !blockId) return;
 
     const confirmed = await foundry.applications.api.DialogV2.confirm({
       window: { title: localize("LOREKEEPER.Actions.DeleteBlock") },
@@ -692,7 +693,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     });
     if (!confirmed) return;
 
-    await deleteBlock(this.selectedEntryId, blockId);
+    await deleteBlock(entryId, blockId);
     await this.render({ parts: ["sidebar", "detail"] });
   }
 
