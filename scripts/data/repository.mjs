@@ -568,6 +568,8 @@ export function rememberAllViewers() {
 /**
  * Track a created or updated codex document and return who gained access since the
  * last change. Call it for every change, on every GM client, so the snapshot stays current.
+ * Blocks can inherit their visibility from the entry, so an entry change also refreshes
+ * its blocks; access they gain that way is part of the entry's change, not a block grant.
  * @param {JournalEntry|JournalEntryPage} doc
  * @returns {string[]} User IDs that can now see the document and could not before.
  */
@@ -576,6 +578,11 @@ export function noteViewers(doc) {
   const before = knownViewers.get(doc.uuid);
   const now = playerViewers(doc);
   knownViewers.set(doc.uuid, now);
+  if (doc.documentName === "JournalEntry") {
+    for (const page of doc.pages) {
+      if (page.type === BLOCK_PAGE_TYPE) knownViewers.set(page.uuid, playerViewers(page));
+    }
+  }
   return before ? now.filter(id => !before.includes(id)) : [];
 }
 

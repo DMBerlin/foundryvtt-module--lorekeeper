@@ -559,16 +559,17 @@ try {
     });
 
     // Grants go through Foundry's own ownership dialog, which saves with `noHook`.
-    const grantInDialog = (blockId, userName) => page.evaluate(async ({ t, blockId, userName }) => {
-      const block = game.journal.get(t.id).pages.get(blockId);
+    const grantInDialog = (uuid, userName) => page.evaluate(async ({ uuid, userName }) => {
+      const doc = fromUuidSync(uuid);
       const user = game.users.getName(userName);
-      const app = new foundry.applications.apps.DocumentOwnershipConfig({ document: block });
+      const app = new foundry.applications.apps.DocumentOwnershipConfig({ document: doc });
       await app.render({ force: true });
       app.form.querySelector(`select[name='${user.id}']`).value = String(CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER);
       await app.submit();
       await app.close({ animate: false });
-      return block.testUserPermission(user, "OBSERVER");
-    }, { t: target, blockId, userName });
+      return doc.testUserPermission(user, "OBSERVER");
+    }, { uuid, userName });
+    const blockUuid = blockId => `JournalEntry.${target.id}.JournalEntryPage.${blockId}`;
 
     let grantedBlock;
     await step("a grant in the ownership dialog notifies the player and marks the block new", async () => {
@@ -577,7 +578,7 @@ try {
         const repo = await import("/modules/lorekeeper/scripts/data/repository.mjs");
         return (await repo.createBlock(t.id, { name: "Granted natively" })).id;
       }, target);
-      assert.equal(await grantInDialog(grantedBlock, PLAYER), true);
+      assert.equal(await grantInDialog(blockUuid(grantedBlock), PLAYER), true);
       await player.page.waitForSelector(".lorekeeper-toast", { timeout: 5000 });
       const state = await player.page.evaluate(async ({ t, blockId }) => {
         const view = window.lkRepo.getEntryById(t.id);
@@ -590,10 +591,11 @@ try {
     });
 
     await step("granting the block to another player leaves an existing reader alone", async () => {
+      const other = await page.evaluate(player => game.users.find(u => !u.isGM && u.name !== player)?.name ?? null, PLAYER);
+      if (!other) return skip("the world has no second player");
       await player.page.waitForFunction(t => !window.lkRepo.getEntryById(t.id).unread, target, { timeout: 5000 });
       await player.page.evaluate(() => foundry.applications.instances.get("lorekeeper-codex")?.close({ animate: false }));
-      const other = await page.evaluate(player => game.users.find(u => !u.isGM && u.name !== player).name, PLAYER);
-      assert.equal(await grantInDialog(grantedBlock, other), true);
+      assert.equal(await grantInDialog(blockUuid(grantedBlock), other), true);
       const grants = await page.evaluate(async ({ t, blockId, other }) => {
         const block = game.journal.get(t.id).pages.get(blockId);
         const id = game.users.getName(other).id;
@@ -612,6 +614,31 @@ try {
       }, { t: target, blockId: grantedBlock });
       assert.deepEqual(state, { toast: false, unread: false, isNew: false });
       await player.page.evaluate(t => game.modules.get("lorekeeper").api.openEntry(t.tab, t.id), target);
+    });
+
+    await step("an explicit grant on a block the player already sees through its entry is no news", async () => {
+      await player.page.evaluate(() => foundry.applications.instances.get("lorekeeper-codex")?.close({ animate: false }));
+      const { entryUuid, pageUuid } = await page.evaluate(async () => {
+        const repo = await import("/modules/lorekeeper/scripts/data/repository.mjs");
+        const entry = await repo.createEntry("characters", { name: "Inherited access" });
+        const block = await repo.createBlock(entry.id, { name: "Inherits the entry" });
+        await block.update({ "ownership.default": CONST.DOCUMENT_OWNERSHIP_LEVELS.INHERIT });
+        return { entryUuid: entry.uuid, pageUuid: block.uuid };
+      });
+      assert.equal(await grantInDialog(entryUuid, PLAYER), true);
+      await player.page.waitForSelector(".lorekeeper-toast", { timeout: 5000 });
+      await player.page.evaluate(() => document.querySelectorAll(".lorekeeper-toast").forEach(el => el.remove()));
+      assert.equal(await grantInDialog(pageUuid, PLAYER), true);
+      await player.page.waitForTimeout(1500);
+      const toast = await player.page.evaluate(() => Boolean(document.querySelector(".lorekeeper-toast")));
+      const grants = await page.evaluate(async uuid => {
+        const block = fromUuidSync(uuid);
+        const result = block.flags.lorekeeper?.grants ?? null;
+        await block.parent.delete();
+        return result;
+      }, pageUuid);
+      await player.page.evaluate(t => game.modules.get("lorekeeper").api.openEntry(t.tab, t.id), target);
+      assert.deepEqual({ toast, grants }, { toast: false, grants: null });
     });
 
     await step("GM reveal notifies the player and re-renders the codex", async () => {

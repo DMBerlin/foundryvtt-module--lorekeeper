@@ -21,7 +21,7 @@ FOUNDRY_URL=http://localhost:30000 LK_GM_USER=Gamemaster LK_PLAYER_USER=Player m
 | --- | --- | --- |
 | `FOUNDRY_URL` | `http://localhost:30000` | Running Foundry server with the world launched |
 | `LK_GM_USER` | `Gamemaster` | GM user name on the join screen |
-| `LK_PLAYER_USER` | _(unset)_ | Player user name; enables the player checks |
+| `LK_PLAYER_USER` | _(unset)_ | Player user name; enables the player checks (a second player in the world enables the checks for grants to someone else) |
 | `LK_PASSWORD` | _(empty)_ | Password shared by both users |
 | `CHROME_PATH` | _(Playwright Chromium)_ | Custom Chromium executable |
 
