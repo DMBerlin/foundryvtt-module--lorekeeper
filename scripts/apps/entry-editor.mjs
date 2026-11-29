@@ -42,7 +42,8 @@ export class LorekeeperEntryEditor extends LorekeeperEditorBase {
 
   /**
    * Open the single editor for a new entry or an existing one.
-   * @param {{ entryId?: string, tab?: string, onSaved?: Function }} opts
+   * An editor that is already open keeps its draft; `defaults` only seed a new one.
+   * @param {{ entryId?: string, tab?: string, defaults?: { name?: string, tabData?: object }, onSaved?: Function }} opts
    */
   static open(opts = {}) {
     const target = opts.entryId ?? "new";
@@ -61,10 +62,11 @@ export class LorekeeperEntryEditor extends LorekeeperEditorBase {
    */
   #base;
 
-  constructor({ entryId = null, tab = "journal", onSaved = null, id } = {}) {
+  constructor({ entryId = null, tab = "journal", defaults = null, onSaved = null, id } = {}) {
     super({ id });
     this.entryId = entryId;
     this.tab = tab;
+    this.defaults = defaults;
     this.onSaved = onSaved;
     const existing = entryId ? getEntryById(entryId) : null;
     if (existing) this.tab = existing.flags.tab;
@@ -82,8 +84,9 @@ export class LorekeeperEntryEditor extends LorekeeperEditorBase {
 
   async _prepareContext() {
     const existing = this.entryId ? getEntryById(this.entryId) : null;
-    const flags = existing?.flags ?? normalizeEntryFlags({ tab: this.tab }, this.tab);
-    const values = this.#draft ?? { ...flags, name: existing?.name ?? "" };
+    const flags = existing?.flags
+      ?? normalizeEntryFlags({ tab: this.tab, tabData: this.defaults?.tabData }, this.tab);
+    const values = this.#draft ?? { ...flags, name: existing?.name ?? this.defaults?.name ?? "" };
     const imageOverridden = Boolean(existing?.effectiveImage && existing.effectiveImage !== flags.image);
 
     return {

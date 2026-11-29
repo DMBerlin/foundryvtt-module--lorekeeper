@@ -362,11 +362,26 @@
   color: var(--lk-text-dim);
 }
 
-.lk-index-gm-actions {
+/* Hidden actions take no width, so names keep the column; they stay focusable, and
+   focus (or hover) expands them. */
+.lk-index-gm-actions,
+.lk-index-group-actions {
   display: inline-flex;
   gap: 0.15rem;
+  max-width: 0;
+  overflow: hidden;
   opacity: 0;
   transition: opacity 0.15s ease;
+}
+
+.lk-index-item:hover .lk-index-gm-actions,
+.lk-index-item:focus-within .lk-index-gm-actions,
+.lk-index-item.is-selected .lk-index-gm-actions,
+.lk-index-group-head:hover .lk-index-group-actions,
+.lk-index-group-head:focus-within .lk-index-group-actions,
+.lk-index-group.is-empty .lk-index-group-actions {
+  max-width: none;
+  overflow: visible;
 }
 
 .lk-index-item:hover .lk-index-gm-actions,
@@ -378,6 +393,109 @@
   font-size: 0.8rem;
   color: var(--lk-text-dim);
   font-style: italic;
+}
+
+/* Grouping rule: tells the GM which field builds the groups below. */
+.lk-index-rule {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 1.5rem;
+  margin-bottom: -0.6rem;
+}
+
+.lk-index-rule-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  color: var(--lk-text-dim);
+}
+
+.lk-index-group-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lk-index-group-tail {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.lk-index-group-head:hover .lk-index-group-actions,
+.lk-index-group-head:focus-within .lk-index-group-actions,
+.lk-index-group.is-empty .lk-index-group-actions {
+  opacity: 1;
+}
+
+.lk-index-group.is-empty .lk-index-group-title {
+  color: var(--lk-text-muted);
+}
+
+.lk-index-empty-group {
+  font-size: 0.76rem;
+  font-style: italic;
+  color: var(--lk-text-dim);
+  padding: 0.15rem 0;
+}
+
+.lk-index-quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0;
+}
+
+.lorekeeper-app input.lk-index-quick-input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 1.6rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--lk-border);
+  border-radius: 3px;
+  background: var(--lk-veil-strong);
+  color: var(--lk-text-primary);
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.lorekeeper-app input.lk-index-quick-input:focus {
+  border-color: var(--lk-accent);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--lk-accent);
+}
+
+.lk-index-quick-hint {
+  flex-basis: 100%;
+  font-size: 0.68rem;
+  color: var(--lk-text-dim);
+}
+
+/* Drag & drop between and within groups. */
+.lk-index-item[draggable="true"] {
+  cursor: grab;
+}
+
+.lk-index-item.is-dragging {
+  opacity: 0.4;
+}
+
+.lk-index-group.is-drop-target {
+  outline: 1px dashed var(--lk-border-strong);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+.lk-index-item.is-drop-before {
+  box-shadow: inset 0 2px 0 var(--lk-accent);
+}
+
+.lk-index-item.is-drop-after {
+  box-shadow: inset 0 -2px 0 var(--lk-accent);
 }
 
 .lk-unread-dot {

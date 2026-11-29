@@ -175,11 +175,60 @@
     },
     "Confirm": {
       "DeleteEntry": "Excluir permanentemente <strong>{name}</strong> e todos os seus blocos evolutivos?",
-      "DeleteBlock": "Excluir permanentemente este bloco evolutivo?"
+      "DeleteBlock": "Excluir permanentemente este bloco evolutivo?",
+      "CloseQuest": "Marcar <strong>{name}</strong> como <strong>{status}</strong>? O status da missão será alterado."
     },
     "Groups": {
       "Unaffiliated": "Sem Afiliação",
       "Chronicle": "Crônica"
+    },
+    "Index": {
+      "GroupedBy": {
+        "journal": "Agrupado por ato (ou capítulo)",
+        "quests": "Agrupado por status e prioridade",
+        "discoveries": "Agrupado por categoria",
+        "threats": "Agrupado por tipo de ameaça",
+        "characters": "Agrupado por afiliação"
+      },
+      "GroupName": {
+        "journal": "Ato (ou capítulo)",
+        "characters": "Afiliação"
+      },
+      "AddToGroup": "Nova entrada em {group}",
+      "AddHint": "Shift+clique abre o editor completo",
+      "QuickCreatePlaceholder": "Nome da entrada…",
+      "QuickCreateHint": "Enter cria uma entrada oculta · Esc cancela",
+      "OpenFullEditor": "Abrir no editor completo",
+      "Created": "{name} criada",
+      "CreateFailed": "Não foi possível criar a entrada.",
+      "GroupGone": "Esse grupo não existe mais.",
+      "EmptyGroup": "Nenhuma entrada ainda",
+      "NewGroup": "Novo grupo",
+      "FirstEntry": "Primeira entrada",
+      "Create": "Criar",
+      "NewGroupIncomplete": "Um grupo novo precisa de um nome e de uma primeira entrada.",
+      "RenameGroupOf": "Renomear {group}",
+      "RenameGroupHint": "Atualiza {count} entradas deste grupo.",
+      "Rename": "Renomear",
+      "Renamed": "Grupo renomeado para {group}",
+      "MoveTo": "Mover para grupo…",
+      "MoveToTitle": "Mover {name}",
+      "Destination": "Grupo",
+      "Move": "Mover",
+      "Moved": "{name} movida para {group}",
+      "CloseQuestTitle": "Encerrar missão",
+      "Ungrouped": {
+        "characters": "Sem afiliação",
+        "journal": "Sem ato nem capítulo"
+      },
+      "ActiveQuests": {
+        "main": "Ativas · Principais",
+        "side": "Ativas · Secundárias"
+      },
+      "GroupExists": "Já existe um grupo chamado {group}. Use o + dele para adicionar entradas.",
+      "MergeTitle": "Unir grupos",
+      "MergeGroups": "Já existe um grupo chamado <strong>{target}</strong>. Mover todas as entradas de <strong>{group}</strong> para ele?",
+      "EditorBusy": "Já há uma entrada nova não salva aberta. Salve ou feche-a antes; o nome digitado foi mantido."
     },
     "Toast": {
       "Updated": "Lorekeeper Atualizado — {tab}: {name}"

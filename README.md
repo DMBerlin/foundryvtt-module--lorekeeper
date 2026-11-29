@@ -33,6 +33,11 @@ Requires Foundry VTT **v14** (verified on build 14.370).
 - **Close:** <kbd>Esc</kbd> or the close button. Both keybindings can be changed in *Configure Controls*. Open windows and menus close first; in *overlay* mode, Esc also first cancels canvas actions (token placement, movement planning, a GM's controlled tokens).
 - **Native secrets:** `Secret` sections in block text work as in core journals. A GM can toggle them from the codex or the journal sheet, and players never see unrevealed ones.
 - **GM:** create entries with **New Entry**, add blocks with **Add Block**, and use the eye icons to reveal or hide entries, blocks, quest objectives and threat traits.
+- **Index (left column):** each tab files its entries by one rule, shown above the groups: *Characters* by affiliation, *Threats* by type, *Discoveries* by category, *Quests* by status and priority, *Journal* by act (or chapter). As GM:
+  - **+** on a group heading opens a name field; <kbd>Enter</kbd> creates a hidden entry in that group and keeps the field open for the next one, <kbd>Esc</kbd> cancels. <kbd>Shift</kbd>+click opens the full editor instead.
+  - Drag an entry onto another group, or use **Move to group…**, to change the field behind the group. Moving a quest to *Completed* or *Failed* asks first.
+  - On *Characters* and *Journal*, **New group** creates a group with its first entry, and the pencil renames a group on every entry in it.
+  - Empty groups and these controls are GM-only and hidden during search. Players only see groups with entries they can see.
 - Entries live in a managed **Lorekeeper** folder in the Journal sidebar (hidden from players). Blocks can also be read and edited from Foundry's own journal sheet.
 
 ### Settings

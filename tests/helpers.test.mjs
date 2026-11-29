@@ -2,7 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   advanceRevision,
+  freeTextGroupPatch,
   groupEntriesForIndex,
+  indexGroupDestinations,
+  indexGroupKey,
+  indexGroupPatch,
   matchesSearch,
   mergeEdit,
   mergeReadMarker,
@@ -10,7 +14,9 @@ import {
   normalizeEntryFlags,
   normalizeSubItems,
   normalizeTabData,
+  planEntryOrder,
   projectEntryView,
+  renameGroupPatch,
   resolveDefaultOwnership,
   resolveEffectiveIdentity,
   sortBlocks,
@@ -19,6 +25,7 @@ import {
   toggleSecretSection
 } from "../scripts/data/helpers.mjs";
 import { themeRegistry } from "../scripts/themes/registry.mjs";
+import { DISCOVERY_CATEGORIES, THREAT_TYPES } from "../scripts/constants.mjs";
 
 test("resolveEffectiveIdentity applies only revealed block overrides and flags locked future overrides", () => {
   const entry = {
@@ -116,6 +123,104 @@ test("groupEntriesForIndex groups characters by affiliation and counts items", (
   assert.equal(groups[0].count, 2);
   assert.equal(groups[1].label, "LOREKEEPER.Groups.Unaffiliated");
   assert.equal(groups[1].count, 1);
+});
+
+test("groupEntriesForIndex keeps canonical order and adds empty GM targets except closed quests", () => {
+  const quests = [
+    { id: "f", flags: { tabData: { questStatus: "failed" } } },
+    { id: "s", flags: { tabData: { questStatus: "active", priority: "side" } } }
+  ];
+  assert.deepEqual(groupEntriesForIndex(quests, "quests").map(g => g.key), ["active:side", "failed"]);
+  const gm = groupEntriesForIndex(quests, "quests", k => k, { includeEmpty: true });
+  assert.deepEqual(gm.map(g => g.key), ["active:main", "active:side", "failed"]);
+  assert.deepEqual(gm.map(g => g.closed), [false, false, true]);
+  assert.equal(gm[0].label, "LOREKEEPER.Index.ActiveQuests.main");
+
+  const threats = groupEntriesForIndex([], "threats", k => k, { includeEmpty: true });
+  assert.deepEqual(threats.map(g => g.key), [...THREAT_TYPES]);
+  assert.ok(threats.every(g => g.count === 0));
+
+  assert.deepEqual(groupEntriesForIndex([], "characters", k => k, { includeEmpty: true }).map(g => g.key), ["none"]);
+  assert.deepEqual(groupEntriesForIndex([], "characters"), []);
+});
+
+test("groupEntriesForIndex keys free-text groups by value, never by the rendered label", () => {
+  const chars = [
+    { id: "1", flags: { tabData: { affiliation: "" } } },
+    { id: "2", flags: { tabData: { affiliation: "LOREKEEPER.Groups.Unaffiliated" } } },
+    { id: "3", flags: { tabData: { affiliation: "casa al-falak" } } },
+    { id: "4", flags: { tabData: { affiliation: "Casa al-Falak" } } }
+  ];
+  const groups = groupEntriesForIndex(chars, "characters");
+  assert.deepEqual(groups.map(g => g.key), ["v:lorekeeper.groups.unaffiliated", "v:casa al-falak", "none"]);
+  assert.equal(groups[1].count, 2);
+  assert.equal(groups[2].ungrouped, true);
+
+  const journal = [{ id: "j", flags: { tabData: { act: "", chapter: "Capítulo 1" } } }];
+  assert.equal(indexGroupKey(journal[0], "journal"), "v:capítulo 1");
+});
+
+test("index groups seen by a player never reveal hidden entries or empty groups", () => {
+  // The sidebar groups the already-projected list, without GM-only empty targets.
+  const visible = [{ id: "v", flags: { tabData: { threatType: "creature" } } }];
+  const groups = groupEntriesForIndex(visible, "threats", k => k, { includeEmpty: false });
+  assert.deepEqual(groups.map(g => [g.key, g.count]), [["creature", 1]]);
+});
+
+test("indexGroupPatch files entries under fixed and free-text groups, rejecting unknown keys", () => {
+  assert.deepEqual(indexGroupPatch("threats", THREAT_TYPES[1]), { threatType: THREAT_TYPES[1] });
+  assert.deepEqual(indexGroupPatch("discoveries", DISCOVERY_CATEGORIES[0]), { subCategory: DISCOVERY_CATEGORIES[0] });
+  assert.deepEqual(indexGroupPatch("quests", "active:side"), { questStatus: "active", priority: "side" });
+  assert.deepEqual(indexGroupPatch("quests", "completed"), { questStatus: "completed" });
+  assert.equal(indexGroupPatch("quests", "active:ultra"), null);
+  assert.equal(indexGroupPatch("threats", "dragon"), null);
+
+  const chars = [{ id: "1", flags: { tabData: { affiliation: "Casa al-Falak" } } }];
+  assert.deepEqual(indexGroupPatch("characters", "v:casa al-falak", chars), { affiliation: "Casa al-Falak" });
+  assert.equal(indexGroupPatch("characters", "v:gone", chars), null);
+  assert.deepEqual(indexGroupPatch("characters", "none", chars), { affiliation: "" });
+  assert.deepEqual(indexGroupPatch("journal", "none"), { act: "", chapter: "" });
+  assert.deepEqual(freeTextGroupPatch("journal", " Ato II "), { act: "Ato II" });
+});
+
+test("renameGroupPatch rewrites the field the group came from", () => {
+  assert.deepEqual(renameGroupPatch("journal", { act: "Ato I", chapter: "Cap 1" }, "Ato Um"), { act: "Ato Um" });
+  assert.deepEqual(renameGroupPatch("journal", { act: "", chapter: "Cap 1" }, "Capítulo Um"), { chapter: "Capítulo Um" });
+  assert.deepEqual(renameGroupPatch("characters", {}, "Ordem"), { affiliation: "Ordem" });
+  assert.equal(renameGroupPatch("characters", {}, "   "), null);
+});
+
+test("indexGroupDestinations lists every fixed group, or free-text groups plus the ungrouped one", () => {
+  assert.deepEqual(indexGroupDestinations([], "quests").map(d => d.key), ["active:main", "active:side", "completed", "failed"]);
+  const chars = [{ id: "1", flags: { tabData: { affiliation: "Ordem" } } }];
+  assert.deepEqual(indexGroupDestinations(chars, "characters", k => k), [
+    { key: "v:ordem", label: "Ordem" },
+    { key: "none", label: "LOREKEEPER.Groups.Unaffiliated" }
+  ]);
+});
+
+test("planEntryOrder keeps other groups and heading order when moving inside a group", () => {
+  const list = [
+    { id: "a1", flags: { tabData: { affiliation: "A" } } },
+    { id: "b1", flags: { tabData: { affiliation: "B" } } },
+    { id: "a2", flags: { tabData: { affiliation: "A" } } }
+  ];
+  const keyOf = e => indexGroupKey(e, "characters");
+  const order = planEntryOrder(list, "a1", { anchorId: "a2", position: "after", keyOf });
+  assert.deepEqual(order, ["a2", "b1", "a1"]);
+  const byId = Object.fromEntries(list.map(e => [e.id, e]));
+  assert.deepEqual(groupEntriesForIndex(order.map(id => byId[id]), "characters").map(g => g.label), ["A", "B"]);
+  // Into another group: placed next to the anchor in the full list.
+  assert.deepEqual(planEntryOrder(list, "b1", { anchorId: "a1", position: "before", keyOf }), ["b1", "a1", "a2"]);
+});
+
+test("planEntryOrder places by sibling ID across a filtered view and skips no-ops", () => {
+  const list = ["a", "b", "c", "d"].map(id => ({ id }));
+  assert.deepEqual(planEntryOrder(list, "d", { anchorId: "b", position: "before" }), ["a", "d", "b", "c"]);
+  assert.deepEqual(planEntryOrder(list, "a", { anchorId: "c", position: "after" }), ["b", "c", "a", "d"]);
+  assert.equal(planEntryOrder(list, "b", { anchorId: "a", position: "after" }), null);
+  assert.equal(planEntryOrder(list, "b", { anchorId: "gone" }), null);
+  assert.equal(planEntryOrder(list, "b", { anchorId: "b" }), null);
 });
 
 test("normalizeTabData rejects unknown enums and drops unknown keys", () => {

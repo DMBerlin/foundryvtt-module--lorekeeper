@@ -175,11 +175,60 @@
     },
     "Confirm": {
       "DeleteEntry": "Delete <strong>{name}</strong> and all of its progressive blocks permanently?",
-      "DeleteBlock": "Delete this progressive block permanently?"
+      "DeleteBlock": "Delete this progressive block permanently?",
+      "CloseQuest": "Mark <strong>{name}</strong> as <strong>{status}</strong>? Its quest status will change."
     },
     "Groups": {
       "Unaffiliated": "Unaffiliated",
       "Chronicle": "Chronicle"
+    },
+    "Index": {
+      "GroupedBy": {
+        "journal": "Grouped by act (or chapter)",
+        "quests": "Grouped by status and priority",
+        "discoveries": "Grouped by category",
+        "threats": "Grouped by threat type",
+        "characters": "Grouped by affiliation"
+      },
+      "GroupName": {
+        "journal": "Act (or chapter)",
+        "characters": "Affiliation"
+      },
+      "AddToGroup": "New entry in {group}",
+      "AddHint": "Shift+click opens the full editor",
+      "QuickCreatePlaceholder": "Entry name…",
+      "QuickCreateHint": "Enter creates a hidden entry · Esc cancels",
+      "OpenFullEditor": "Open in the full editor",
+      "Created": "Created {name}",
+      "CreateFailed": "Could not create the entry.",
+      "GroupGone": "That group no longer exists.",
+      "EmptyGroup": "No entries yet",
+      "NewGroup": "New group",
+      "FirstEntry": "First entry",
+      "Create": "Create",
+      "NewGroupIncomplete": "A new group needs a name and a first entry.",
+      "RenameGroupOf": "Rename {group}",
+      "RenameGroupHint": "Updates {count} entries filed under this group.",
+      "Rename": "Rename",
+      "Renamed": "Group renamed to {group}",
+      "MoveTo": "Move to group…",
+      "MoveToTitle": "Move {name}",
+      "Destination": "Group",
+      "Move": "Move",
+      "Moved": "Moved {name} to {group}",
+      "CloseQuestTitle": "Close quest",
+      "Ungrouped": {
+        "characters": "No affiliation",
+        "journal": "No act or chapter"
+      },
+      "ActiveQuests": {
+        "main": "Active · Main",
+        "side": "Active · Side"
+      },
+      "GroupExists": "A group named {group} already exists. Use its + to add entries.",
+      "MergeTitle": "Merge groups",
+      "MergeGroups": "A group named <strong>{target}</strong> already exists. Move every entry of <strong>{group}</strong> into it?",
+      "EditorBusy": "An unsaved new entry is already open. Save or close it first; your typed name was kept."
     },
     "Toast": {
       "Updated": "Lorekeeper Updated — {tab}: {name}"

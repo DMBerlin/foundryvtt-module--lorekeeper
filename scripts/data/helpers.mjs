@@ -380,51 +380,211 @@ export function sortEntries(entries, tab) {
   });
 }
 
+/** Key of the group holding entries without a value on free-text tabs. */
+export const UNGROUPED_KEY = "none";
+/** Tabs whose groups come from a GM-typed value (renamable, "New group"). */
+export const FREE_TEXT_INDEX_TABS = Object.freeze(["journal", "characters"]);
+/** Quest groups that close a quest: moving into them asks for confirmation, creating in them is not offered. */
+export const CLOSED_QUEST_GROUPS = Object.freeze(["completed", "failed"]);
+
+/** Canonical group keys of fixed-list tabs, in display order. */
+function fixedGroupKeys(tab) {
+  if (tab === "threats") return [...THREAT_TYPES];
+  if (tab === "discoveries") return [...DISCOVERY_CATEGORIES];
+  if (tab === "quests") return [...QUEST_PRIORITIES.map(p => `active:${p}`), ...CLOSED_QUEST_GROUPS];
+  return null;
+}
+
+/** Free-text value an entry is filed under (journal: act, else chapter). */
+function freeTextValue(tab, tabData = {}) {
+  if (tab === "characters") return text(tabData.affiliation);
+  return text(tabData.act) || text(tabData.chapter);
+}
+
 /**
- * Group entries for the minimal Ember-style left index.
- * @param {Array<object>} entries
+ * Stable key of the index group an entry belongs to. Keys never come from rendered
+ * labels: free-text values are prefixed (`v:`), so a literal "Unaffiliated" is not
+ * the empty group.
+ * @param {{ flags?: { tabData?: object } }} entry
  * @param {string} tab
- * @param {(key: string) => string} localize
- * @returns {Array<{ key: string, label: string, count: number, items: Array<object> }>}
+ * @returns {string}
  */
-export function groupEntriesForIndex(entries, tab, localize = k => k) {
-  const map = new Map();
-  const push = (key, label, item) => {
-    if (!map.has(key)) map.set(key, { key, label, items: [] });
-    map.get(key).items.push(item);
+export function indexGroupKey(entry, tab) {
+  const td = entry?.flags?.tabData ?? {};
+  if (tab === "threats") return pick(td.threatType, THREAT_TYPES, THREAT_TYPES[0]);
+  if (tab === "discoveries") return pick(td.subCategory, DISCOVERY_CATEGORIES, DISCOVERY_CATEGORIES[0]);
+  if (tab === "quests") {
+    const status = pick(td.questStatus, QUEST_STATUSES, QUEST_STATUSES[0]);
+    if (status !== "active") return status;
+    return `active:${pick(td.priority, QUEST_PRIORITIES, QUEST_PRIORITIES[0])}`;
+  }
+  const value = freeTextValue(tab, td);
+  return value ? `v:${value.toLowerCase()}` : UNGROUPED_KEY;
+}
+
+/**
+ * `tabData` fields that file an entry under a free-text group named `value`.
+ * Journal moves set `act` and keep `chapter`; the empty group clears both, since an
+ * entry is only ungrouped when it has neither.
+ * @param {string} tab
+ * @param {string} value
+ * @returns {object|null}
+ */
+export function freeTextGroupPatch(tab, value) {
+  const name = text(value);
+  if (tab === "characters") return { affiliation: name };
+  if (tab === "journal") return name ? { act: name } : { act: "", chapter: "" };
+  return null;
+}
+
+/**
+ * `tabData` fields that file an entry under the group `key`, resolved against the
+ * current entries of the tab (free-text keys need an existing member for their value).
+ * @param {string} tab
+ * @param {string} key
+ * @param {Array<object>} [entries]  Entries of the tab, used for free-text groups.
+ * @returns {object|null}  `null` when the key is not a valid destination.
+ */
+export function indexGroupPatch(tab, key, entries = []) {
+  if (tab === "threats") return THREAT_TYPES.includes(key) ? { threatType: key } : null;
+  if (tab === "discoveries") return DISCOVERY_CATEGORIES.includes(key) ? { subCategory: key } : null;
+  if (tab === "quests") {
+    if (CLOSED_QUEST_GROUPS.includes(key)) return { questStatus: key };
+    const [status, priority] = String(key).split(":");
+    return status === "active" && QUEST_PRIORITIES.includes(priority)
+      ? { questStatus: "active", priority }
+      : null;
+  }
+  if (!FREE_TEXT_INDEX_TABS.includes(tab)) return null;
+  if (key === UNGROUPED_KEY) return freeTextGroupPatch(tab, "");
+  const member = entries.find(e => indexGroupKey(e, tab) === key);
+  return member ? freeTextGroupPatch(tab, freeTextValue(tab, member.flags?.tabData)) : null;
+}
+
+/**
+ * `tabData` fields that rename the free-text group of one entry to `value`, touching
+ * the field the group came from (journal: `act` if set, else `chapter`).
+ * @param {string} tab
+ * @param {object} tabData  The entry's current tab data.
+ * @param {string} value
+ * @returns {object|null}
+ */
+export function renameGroupPatch(tab, tabData = {}, value) {
+  const name = text(value);
+  if (!name) return null;
+  if (tab === "characters") return { affiliation: name };
+  if (tab === "journal") return text(tabData.act) ? { act: name } : { chapter: name };
+  return null;
+}
+
+/**
+ * New manual order of a tab after placing `entryId` before or after `anchorId`.
+ * Positions are resolved by ID against the full (unfiltered) list, so moves made in a
+ * filtered or grouped view land next to the sibling the GM saw. With `keyOf`, a move
+ * inside one group only permutes that group's own slots, so other groups (and the
+ * heading order, which follows each group's first entry) stay where they were.
+ * @param {Array<{ id: string }>} list  Entries of the tab in current display order.
+ * @param {string} entryId
+ * @param {{ anchorId?: string|null, position?: "before"|"after", keyOf?: (entry: object) => string }} [placement]
+ * @returns {string[]|null}  Ordered IDs, or `null` when nothing would change.
+ */
+export function planEntryOrder(list, entryId, { anchorId = null, position = "after", keyOf = null } = {}) {
+  const ids = list.map(e => e.id);
+  const from = ids.indexOf(entryId);
+  if (from < 0 || !anchorId || anchorId === entryId || !ids.includes(anchorId)) return null;
+  const placeIn = members => {
+    const rest = members.filter(id => id !== entryId);
+    rest.splice(rest.indexOf(anchorId) + (position === "before" ? 0 : 1), 0, entryId);
+    return rest;
   };
 
+  let next;
+  const key = keyOf?.(list[from]);
+  if (keyOf && key === keyOf(list.find(e => e.id === anchorId))) {
+    const slots = [];
+    list.forEach((e, i) => { if (keyOf(e) === key) slots.push(i); });
+    const members = placeIn(slots.map(i => ids[i]));
+    next = [...ids];
+    slots.forEach((slot, i) => { next[slot] = members[i]; });
+  } else {
+    next = placeIn(ids);
+  }
+  return next.every((id, i) => id === ids[i]) ? null : next;
+}
+
+/**
+ * Group entries for the minimal Ember-style left index.
+ * Fixed-list tabs keep their canonical order (enum order; quests: active main, active
+ * side, completed, failed). Free-text groups follow their first entry, with the
+ * ungrouped one last.
+ * @param {Array<object>} entries  Entries already filtered for the viewer and sorted.
+ * @param {string} tab
+ * @param {(key: string) => string} localize
+ * @param {{ includeEmpty?: boolean }} [opts]  Add empty fixed groups as GM creation targets
+ *   (closed quest groups are never added empty), and the ungrouped group of an empty free-text tab.
+ * @returns {Array<{ key: string, label: string, count: number, items: Array<object>,
+ *   closed: boolean, ungrouped: boolean }>}
+ */
+export function groupEntriesForIndex(entries, tab, localize = k => k, { includeEmpty = false } = {}) {
+  const map = new Map();
   for (const item of entries) {
-    const td = item.flags?.tabData ?? {};
-    if (tab === "characters") {
-      const aff = String(td.affiliation ?? "").trim();
-      const label = aff || localize("LOREKEEPER.Groups.Unaffiliated");
-      push(label.toLowerCase(), label, item);
-    } else if (tab === "threats") {
-      const type = td.threatType || "antagonist";
-      push(type, localize(`LOREKEEPER.ThreatType.${type}`), item);
-    } else if (tab === "discoveries") {
-      const cat = td.subCategory || "places";
-      push(cat, localize(`LOREKEEPER.DiscoveryCategory.${cat}`), item);
-    } else if (tab === "quests") {
-      const st = td.questStatus || "active";
-      if (st === "active") {
-        const prio = td.priority || "main";
-        push(`active-${prio}`, localize(`LOREKEEPER.QuestPriority.${prio}`), item);
-      } else {
-        push(st, localize(`LOREKEEPER.QuestStatus.${st}`), item);
-      }
-    } else {
-      const act = String(td.act || td.chapter || "").trim();
-      const label = act || localize("LOREKEEPER.Groups.Chronicle");
-      push(label.toLowerCase(), label, item);
-    }
+    const key = indexGroupKey(item, tab);
+    if (!map.has(key)) map.set(key, { key, items: [], value: freeTextValue(tab, item.flags?.tabData) });
+    map.get(key).items.push(item);
   }
 
-  return [...map.values()].map(g => ({
-    ...g,
-    count: g.items.length
+  const fixed = fixedGroupKeys(tab);
+  let ordered;
+  if (fixed) {
+    ordered = fixed
+      .filter(key => map.has(key) || (includeEmpty && !CLOSED_QUEST_GROUPS.includes(key)))
+      .map(key => map.get(key) ?? { key, items: [] });
+  } else {
+    ordered = [...map.values()].sort((a, b) =>
+      Number(a.key === UNGROUPED_KEY) - Number(b.key === UNGROUPED_KEY));
+    // An empty free-text tab still offers one place to create the first entry.
+    if (includeEmpty && !ordered.length) ordered = [{ key: UNGROUPED_KEY, items: [], value: "" }];
+  }
+
+  return ordered.map(g => ({
+    key: g.key,
+    label: groupLabel(tab, g, localize),
+    count: g.items.length,
+    items: g.items,
+    closed: tab === "quests" && CLOSED_QUEST_GROUPS.includes(g.key),
+    ungrouped: g.key === UNGROUPED_KEY
   }));
+}
+
+/**
+ * Every group an entry of the tab can be moved to, in display order: all fixed groups
+ * (including closed quests), or the existing free-text groups plus the ungrouped one.
+ * @param {Array<object>} entries  All entries of the tab.
+ * @param {string} tab
+ * @param {(key: string) => string} localize
+ * @returns {Array<{ key: string, label: string }>}
+ */
+export function indexGroupDestinations(entries, tab, localize = k => k) {
+  const fixed = fixedGroupKeys(tab);
+  if (fixed) return fixed.map(key => ({ key, label: groupLabel(tab, { key }, localize) }));
+  const groups = groupEntriesForIndex(entries, tab, localize).map(g => ({ key: g.key, label: g.label }));
+  if (!groups.some(g => g.key === UNGROUPED_KEY)) {
+    groups.push({ key: UNGROUPED_KEY, label: groupLabel(tab, { key: UNGROUPED_KEY }, localize) });
+  }
+  return groups;
+}
+
+function groupLabel(tab, group, localize) {
+  if (tab === "threats") return localize(`LOREKEEPER.ThreatType.${group.key}`);
+  if (tab === "discoveries") return localize(`LOREKEEPER.DiscoveryCategory.${group.key}`);
+  if (tab === "quests") {
+    const [status, priority] = group.key.split(":");
+    return priority
+      ? localize(`LOREKEEPER.Index.ActiveQuests.${priority}`)
+      : localize(`LOREKEEPER.QuestStatus.${status}`);
+  }
+  if (group.key !== UNGROUPED_KEY) return group.value;
+  return localize(tab === "characters" ? "LOREKEEPER.Groups.Unaffiliated" : "LOREKEEPER.Groups.Chronicle");
 }
 
 /**

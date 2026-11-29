@@ -5,8 +5,17 @@ import {
   TABS,
   TAB_ICONS
 } from "../constants.mjs";
-import { groupEntriesForIndex } from "../data/helpers.mjs";
 import {
+  CLOSED_QUEST_GROUPS,
+  FREE_TEXT_INDEX_TABS,
+  freeTextGroupPatch,
+  groupEntriesForIndex,
+  indexGroupDestinations,
+  indexGroupKey,
+  UNGROUPED_KEY
+} from "../data/helpers.mjs";
+import {
+  createEntry,
   cycleQuestObjective,
   deleteBlock,
   deleteEntry,
@@ -14,8 +23,10 @@ import {
   getEntryById,
   getUnreadCounts,
   markEntryRead,
+  moveEntry,
+  renameIndexGroup,
   reorderBlock,
-  reorderEntry,
+  resolveGroupPatch,
   setBlockRevealed,
   setEntryRevealed,
   toggleBlockSecret,
@@ -33,7 +44,9 @@ const ART_PILLAR_TABS = new Set(["discoveries", "threats", "characters"]);
 const COVERED_REGIONS = ["interface", "hud", "board", "camera-views", "pause"];
 
 /** `data-*` keys that, with `data-action`, identify a control across re-renders. */
-const FOCUS_KEYS = [["blockId", "block-id"], ["itemId", "item-id"], ["entryId", "entry-id"], ["tab", "tab"]];
+const FOCUS_KEYS = [["blockId", "block-id"], ["itemId", "item-id"], ["entryId", "entry-id"], ["groupKey", "group-key"], ["tab", "tab"]];
+/** Id of the inline quick-create field, so core restores its focus across re-renders. */
+const QUICK_CREATE_ID = "lorekeeper-codex-quick-create";
 
 const ALL_PARTS = ["header", "sidebar", "detail"];
 const REFRESH_DEBOUNCE_MS = 50;
@@ -73,6 +86,10 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       toggleRevealEntry: LorekeeperApp.#onToggleRevealEntry,
       moveEntryUp: LorekeeperApp.#onMoveEntryUp,
       moveEntryDown: LorekeeperApp.#onMoveEntryDown,
+      moveEntryTo: LorekeeperApp.#onMoveEntryTo,
+      addToGroup: LorekeeperApp.#onAddToGroup,
+      newGroup: LorekeeperApp.#onNewGroup,
+      renameGroup: LorekeeperApp.#onRenameGroup,
       newBlock: LorekeeperApp.#onNewBlock,
       editBlock: LorekeeperApp.#onEditBlock,
       deleteBlock: LorekeeperApp.#onDeleteBlock,
@@ -119,6 +136,30 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #pendingRead = null;
   /** A document changed while a render was in flight; refresh again afterwards. */
   #refreshQueued = false;
+  /** Inline quick-create draft in the index: `{ tab, groupKey, value, focus }`. */
+  #quickCreate = null;
+  /** A quick-create is being saved; further submits are ignored until it lands. */
+  #quickCreating = false;
+  /** Entry dragged within the index (drag data cannot be read during dragover). */
+  #dragEntryId = null;
+  /** Message for the index live region, announced after the next sidebar render. */
+  #announcement = "";
+
+  #indexDragDrop = new foundry.applications.ux.DragDrop.implementation({
+    dragSelector: ".lk-index-item[data-entry-id]",
+    dropSelector: ".lk-index-group",
+    permissions: {
+      dragstart: () => this.#canEditContent,
+      drop: () => this.#canEditContent
+    },
+    callbacks: {
+      dragstart: event => this.#onIndexDragStart(event),
+      dragover: event => this.#onIndexDragOver(event),
+      dragleave: event => this.#onIndexDragLeave(event),
+      drop: event => this.#onIndexDrop(event),
+      dragend: () => this.#endIndexDrag()
+    }
+  });
 
   /** Coalesce bursts of document hooks (batch updates, reveals) into one render. */
   #debouncedRefresh = foundry.utils.debounce(() => this.#refresh(), REFRESH_DEBOUNCE_MS);
@@ -303,6 +344,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.element.querySelectorAll("secret-block").forEach(block => block.revealable = revealable);
 
     if (options.parts?.includes("header")) this.#bindSearchInput();
+    if (options.parts?.includes("sidebar")) this.#bindIndex();
     if (options.parts?.includes("detail")) this.#markDisplayedEntryRead();
     if (this.#refreshQueued) {
       this.#refreshQueued = false;
@@ -347,8 +389,237 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     });
   }
 
+  /* ---- Index organization (quick-create, drag & drop, announcements) ---- */
+
+  #bindIndex() {
+    const nav = this.element.querySelector(".lk-sidebar");
+    if (!nav) return;
+    const message = this.#announcement;
+    this.#announcement = "";
+    // GM announcements name hidden entries: never voice them in player preview.
+    if (message && this.#canEditContent) this.#announce(message);
+    this.#bindQuickCreate(nav);
+    if (this.#canOrganizeIndex) this.#indexDragDrop.bind(nav);
+  }
+
+  /**
+   * Voice a message through a polite live region that lives outside the template parts,
+   * so the debounced refresh that follows every write does not wipe it.
+   * @param {string} message
+   */
+  #announce(message) {
+    let live = this.element?.querySelector(":scope > [data-lk-announce]");
+    if (!live && this.element) {
+      live = document.createElement("div");
+      live.className = "lk-sr-only";
+      live.setAttribute("aria-live", "polite");
+      live.dataset.lkAnnounce = "";
+      this.element.append(live);
+    }
+    if (!live) return;
+    live.textContent = "";
+    // Set on the next frame so a repeated message is announced again.
+    window.requestAnimationFrame(() => { if (this.#canEditContent) live.textContent = message; });
+  }
+
+  /** Group-level organization (drag targets, create, rename) works on the whole tab only. */
+  get #canOrganizeIndex() {
+    return this.#canEditContent && !this.searchQuery;
+  }
+
+  #bindQuickCreate(nav) {
+    const draft = this.#quickCreate;
+    const input = nav.querySelector(`#${QUICK_CREATE_ID}`);
+    if (!draft || !input) return;
+    // The rendered value can be older than what was typed while a render was in flight.
+    if (input.value !== draft.value) input.value = draft.value;
+    input.addEventListener("input", () => { draft.value = input.value; });
+    // Foundry skips keybindings while an input has focus, so Enter and ESC are handled here.
+    input.addEventListener("keydown", event => {
+      if (event.isComposing) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        this.#closeQuickCreate();
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        event.stopPropagation();
+        this.#submitQuickCreate(input.value);
+      }
+    });
+    // An untouched draft closes when focus leaves it (re-renders restore focus to the new field).
+    input.addEventListener("blur", event => {
+      if (event.relatedTarget?.closest?.(".lk-index-quick")) return;
+      window.setTimeout(() => {
+        if (this.#quickCreate !== draft || draft.value.trim() || this.#quickCreating) return;
+        if (document.activeElement?.id === QUICK_CREATE_ID) return;
+        this.#quickCreate = null;
+        if (this.rendered) this.render({ parts: ["sidebar"] });
+      }, 0);
+    });
+    if (draft.focus) {
+      draft.focus = false;
+      input.focus();
+    }
+    if (document.activeElement === input) input.scrollIntoView({ block: "nearest" });
+  }
+
+  async #closeQuickCreate() {
+    const groupKey = this.#quickCreate?.groupKey;
+    this.#quickCreate = null;
+    await this.render({ parts: ["sidebar"] });
+    if (groupKey === undefined) return;
+    this.element?.querySelector(`[data-action="addToGroup"][data-group-key="${CSS.escape(groupKey)}"]`)
+      ?.focus({ preventScroll: true });
+  }
+
+  async #submitQuickCreate(rawName) {
+    const draft = this.#quickCreate;
+    const name = String(rawName ?? "").trim();
+    if (!draft || !name || this.#quickCreating || !this.#canEditContent) return;
+    this.#quickCreating = true;
+    try {
+      const patch = resolveGroupPatch(draft.tab, draft.groupKey);
+      if (!patch) {
+        ui.notifications.warn(localize("LOREKEEPER.Index.GroupGone"));
+        this.#quickCreate = null;
+        await this.render({ parts: ["sidebar"] });
+        return;
+      }
+      const doc = await createEntry(draft.tab, { name, tabData: patch });
+      // The field stays open (and focused) for the next entry of the same group; text
+      // typed while this one was saving is kept.
+      if (draft.value.trim() === name) draft.value = "";
+      if (this.activeTab === draft.tab) this.selectedEntryId = doc.id;
+      this.#announcement = format("LOREKEEPER.Index.Created", { name: doc.name });
+      await this.render({ parts: ALL_PARTS });
+    } catch (err) {
+      console.error(`${MODULE_ID} | Failed to create entry`, err);
+      ui.notifications.error(localize("LOREKEEPER.Index.CreateFailed"));
+    } finally {
+      this.#quickCreating = false;
+    }
+  }
+
+  #onIndexDragStart(event) {
+    const item = event.currentTarget;
+    const entryId = item?.dataset.entryId;
+    if (!entryId) return;
+    this.#dragEntryId = entryId;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", JSON.stringify({
+      type: "JournalEntry",
+      uuid: item.dataset.uuid,
+      lorekeeperEntryId: entryId
+    }));
+    item.classList.add("is-dragging");
+  }
+
+  /**
+   * Where a drop over an index group would land: next to the hovered sibling (upper half
+   * = before), else at the end of the group.
+   * @param {DragEvent} event
+   */
+  #dropPlacement(event) {
+    const group = event.currentTarget;
+    const hovered = event.target?.closest?.(".lk-index-item[data-entry-id]");
+    if (hovered && group.contains(hovered)) {
+      if (hovered.dataset.entryId === this.#dragEntryId) return { group, item: null, self: true };
+      const rect = hovered.getBoundingClientRect();
+      const position = event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+      return { group, item: hovered, anchorId: hovered.dataset.entryId, position };
+    }
+    const siblings = [...group.querySelectorAll(".lk-index-item[data-entry-id]")]
+      .filter(el => el.dataset.entryId !== this.#dragEntryId);
+    const last = siblings.at(-1) ?? null;
+    return { group, item: last, anchorId: last?.dataset.entryId ?? null, position: "after" };
+  }
+
+  #clearDropMarks() {
+    this.element?.querySelectorAll(".is-drop-target, .is-drop-before, .is-drop-after")
+      .forEach(el => el.classList.remove("is-drop-target", "is-drop-before", "is-drop-after"));
+  }
+
+  #onIndexDragOver(event) {
+    if (!this.#dragEntryId) return;
+    event.dataTransfer.dropEffect = "move";
+    const placement = this.#dropPlacement(event);
+    this.#clearDropMarks();
+    placement.group.classList.add("is-drop-target");
+    if (placement.item) placement.item.classList.add(placement.position === "before" ? "is-drop-before" : "is-drop-after");
+  }
+
+  #onIndexDragLeave(event) {
+    if (!event.currentTarget.contains(event.relatedTarget)) this.#clearDropMarks();
+  }
+
+  #endIndexDrag() {
+    this.#dragEntryId = null;
+    this.#clearDropMarks();
+    this.element?.querySelectorAll(".lk-index-item.is-dragging").forEach(el => el.classList.remove("is-dragging"));
+  }
+
+  async #onIndexDrop(event) {
+    const entryId = this.#dragEntryId;
+    const placement = entryId ? this.#dropPlacement(event) : null;
+    this.#endIndexDrag();
+    if (!placement || placement.self || !this.#canOrganizeIndex) return;
+    await this.#relocateEntry(entryId, {
+      groupKey: placement.group.dataset.groupKey,
+      anchorId: placement.anchorId,
+      position: placement.position
+    });
+  }
+
+  /**
+   * File an entry under a group and/or place it next to a sibling, confirming moves
+   * that close a quest. Shared by drag & drop and the "Move to..." dialog.
+   * @param {string} entryId
+   * @param {{ groupKey?: string, anchorId?: string|null, position?: "before"|"after", focus?: boolean }} move
+   */
+  async #relocateEntry(entryId, { groupKey, anchorId = null, position = "after", focus = false }) {
+    const tab = this.activeTab;
+    const entry = getEntryById(entryId);
+    if (!entry || entry.flags.tab !== tab) return;
+    const toKey = groupKey && groupKey !== indexGroupKey(entry, tab) ? groupKey : undefined;
+    const destination = toKey
+      ? indexGroupDestinations(getEntries({ tab }), tab, key => localize(key)).find(d => d.key === toKey)
+      : null;
+    if (toKey && !destination) {
+      ui.notifications.warn(localize("LOREKEEPER.Index.GroupGone"));
+      return;
+    }
+
+    if (tab === "quests" && CLOSED_QUEST_GROUPS.includes(toKey)) {
+      const confirmed = await foundry.applications.api.DialogV2.confirm({
+        window: { title: localize("LOREKEEPER.Index.CloseQuestTitle") },
+        content: `<p>${format("LOREKEEPER.Confirm.CloseQuest", {
+          name: foundry.utils.escapeHTML(entry.effectiveName),
+          status: foundry.utils.escapeHTML(destination.label)
+        })}</p>`
+      });
+      if (!confirmed) return;
+    }
+
+    // Always send the destination: an earlier queued move may have refiled the entry.
+    const moved = await moveEntry(entryId, { groupKey: groupKey ?? undefined, anchorId, position });
+    if (!moved) {
+      if (toKey) ui.notifications.warn(localize("LOREKEEPER.Index.GroupGone"));
+      return;
+    }
+    if (destination) {
+      this.#announcement = format("LOREKEEPER.Index.Moved", { name: entry.effectiveName, group: destination.label });
+    }
+    await this.render({ parts: ALL_PARTS });
+    if (focus) {
+      this.element?.querySelector(`#lorekeeper-codex-entry-${CSS.escape(entryId)}`)?.focus({ preventScroll: false });
+    }
+  }
+
   _onClose(options) {
     this.#clearSearch();
+    this.#quickCreate = null;
+    this.#endIndexDrag();
     this.#pendingRead = null;
     this.#refreshQueued = false;
     this.#teardownSession();
@@ -380,8 +651,9 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     if (partId === "sidebar") {
+      const tab = this.activeTab;
       const entries = getEntries({
-        tab: this.activeTab,
+        tab,
         search: this.searchQuery,
         asPlayer: isPlayerPreview
       });
@@ -392,29 +664,47 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
         this.selectedEntryId = entries[0].id;
       }
 
-      const decorated = entries.map((e, index) => ({
-        ...e,
-        selected: e.id === this.selectedEntryId,
-        isFirst: index === 0,
-        isLast: index === entries.length - 1,
-        rightMeta: this.activeTab === "threats"
-          ? this.#localizeStatus("threats", e.effectiveStatus)
-          : (this.activeTab === "journal" || this.activeTab === "quests") && e.blocks.length > 0
-            ? String(e.blocks.length)
-            : ""
-      }));
+      // Group-level controls (create, rename, empty targets) only make sense on the whole tab.
+      const canOrganize = isGM && !this.searchQuery;
+      if (this.#quickCreate && (this.#quickCreate.tab !== tab || !canOrganize)) this.#quickCreate = null;
+      const freeText = FREE_TEXT_INDEX_TABS.includes(tab);
 
-      const groups = groupEntriesForIndex(
-        decorated,
-        this.activeTab,
-        key => localize(key)
-      );
+      const groups = groupEntriesForIndex(entries, tab, key => localize(key), { includeEmpty: canOrganize })
+        .map(group => {
+          // Arrows move within the group the GM sees, anchored to the visible neighbor.
+          const items = group.items.map((e, index, list) => ({
+            ...e,
+            groupKey: group.key,
+            selected: e.id === this.selectedEntryId,
+            prevId: list[index - 1]?.id ?? "",
+            nextId: list[index + 1]?.id ?? "",
+            rightMeta: tab === "threats"
+              ? this.#localizeStatus("threats", e.effectiveStatus)
+              : (tab === "journal" || tab === "quests") && e.blocks.length > 0
+                ? String(e.blocks.length)
+                : ""
+          }));
+          const quickCreate = this.#quickCreate?.groupKey === group.key ? this.#quickCreate : null;
+          return {
+            ...group,
+            items,
+            canCreate: canOrganize && !group.closed,
+            renamable: canOrganize && freeText && !group.ungrouped,
+            addLabel: format("LOREKEEPER.Index.AddToGroup", { group: group.label }),
+            renameLabel: format("LOREKEEPER.Index.RenameGroupOf", { group: group.label }),
+            quickCreate,
+            quickCreateId: QUICK_CREATE_ID
+          };
+        });
 
       return {
         isGM,
-        activeTab: this.activeTab,
+        activeTab: tab,
         groups,
-        hasEntries: entries.length > 0
+        hasGroups: groups.length > 0,
+        ruleLabel: localize(`LOREKEEPER.Index.GroupedBy.${tab}`),
+        canNewGroup: canOrganize && freeText,
+        canDrag: isGM
       };
     }
 
@@ -570,6 +860,10 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!this.playerPreview) {
       this.#gmSelectedEntryId = this.selectedEntryId;
       this.playerPreview = true;
+      this.#quickCreate = null;
+      this.#announcement = "";
+      const live = this.element?.querySelector(":scope > [data-lk-announce]");
+      if (live) live.textContent = "";
     } else {
       this.playerPreview = false;
       if (this.#gmSelectedEntryId) {
@@ -634,15 +928,178 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static async #onMoveEntryUp(_ev, target) {
-    if (!game.user?.isGM) return;
-    await reorderEntry(target.dataset.entryId, "up");
-    await this.render({ parts: ["sidebar"] });
+    await this.#nudgeEntry(target, "before");
   }
 
   static async #onMoveEntryDown(_ev, target) {
-    if (!game.user?.isGM) return;
-    await reorderEntry(target.dataset.entryId, "down");
+    await this.#nudgeEntry(target, "after");
+  }
+
+  async #nudgeEntry(target, position) {
+    if (!this.#canEditContent) return;
+    const entryId = target.dataset.entryId;
+    await moveEntry(entryId, { anchorId: target.dataset.anchorId, position });
     await this.render({ parts: ["sidebar"] });
+    // At the edge of its group the pressed arrow is gone (core then focuses the sidebar);
+    // keep focus on the entry instead.
+    if (document.activeElement?.dataset?.entryId !== entryId) {
+      this.element?.querySelector(`#lorekeeper-codex-entry-${CSS.escape(entryId)}`)?.focus({ preventScroll: true });
+    }
+  }
+
+  /** Keyboard equivalent of dragging an entry to another group. */
+  static async #onMoveEntryTo(_ev, target) {
+    if (!this.#canEditContent) return;
+    const tab = this.activeTab;
+    const entryId = target.dataset.entryId;
+    const entry = getEntryById(entryId);
+    if (!entry || entry.flags.tab !== tab) return;
+    const escape = foundry.utils.escapeHTML;
+    const current = indexGroupKey(entry, tab);
+    const options = indexGroupDestinations(getEntries({ tab }), tab, key => localize(key))
+      // The fallback heading can share its label with a group literally named the same.
+      .map(d => (d.key === UNGROUPED_KEY ? { ...d, label: localize(`LOREKEEPER.Index.Ungrouped.${tab}`) } : d))
+      .map(d => `<option value="${escape(d.key)}"${d.key === current ? " selected" : ""}>${escape(d.label)}</option>`)
+      .join("");
+    const groupKey = await foundry.applications.api.DialogV2.prompt({
+      window: { title: format("LOREKEEPER.Index.MoveToTitle", { name: entry.effectiveName }) },
+      content: `<div class="form-group">
+        <label for="lorekeeper-move-destination">${escape(localize("LOREKEEPER.Index.Destination"))}</label>
+        <select id="lorekeeper-move-destination" name="groupKey" autofocus>${options}</select>
+      </div>`,
+      ok: {
+        label: localize("LOREKEEPER.Index.Move"),
+        callback: (_event, button) => button.form.elements.groupKey.value
+      },
+      rejectClose: false
+    });
+    if (!groupKey || groupKey === current) return;
+    // Land at the end of the destination group.
+    const last = getEntries({ tab }).filter(e => e.id !== entryId && indexGroupKey(e, tab) === groupKey).at(-1);
+    await this.#relocateEntry(entryId, { groupKey, anchorId: last?.id ?? null, position: "after", focus: true });
+  }
+
+  /**
+   * Create inside a group: an inline name field (Enter creates a hidden entry and keeps
+   * the field open for the next one), or the full editor prefilled with the group on
+   * Shift+click and from the field's expand button.
+   */
+  static async #onAddToGroup(event, target) {
+    if (!this.#canEditContent) return;
+    const tab = this.activeTab;
+    const groupKey = target.dataset.groupKey;
+    const patch = resolveGroupPatch(tab, groupKey);
+    if (!patch) return;
+
+    if (event.shiftKey || target.dataset.full === "true") {
+      const name = this.#quickCreate?.groupKey === groupKey ? this.#quickCreate.value.trim() : "";
+      const defaults = { name, tabData: patch };
+      const editor = LorekeeperEntryEditor.open({
+        tab,
+        defaults,
+        onSaved: entry => {
+          this.selectedEntryId = entry.id;
+          this.render({ parts: ALL_PARTS });
+        }
+      });
+      // An unsaved New Entry editor is reused as is: keep the inline draft for later.
+      if (editor.defaults !== defaults) {
+        ui.notifications.info(localize("LOREKEEPER.Index.EditorBusy"));
+      } else if (this.#quickCreate) {
+        this.#quickCreate = null;
+        this.render({ parts: ["sidebar"] });
+      }
+      return;
+    }
+
+    if (this.#quickCreate?.tab !== tab || this.#quickCreate.groupKey !== groupKey) {
+      this.#quickCreate = { tab, groupKey, value: "" };
+    }
+    this.#quickCreate.focus = true;
+    await this.render({ parts: ["sidebar"] });
+  }
+
+  /** Free-text tabs: a group exists through its entries, so a new group starts with one. */
+  static async #onNewGroup() {
+    const tab = this.activeTab;
+    if (!this.#canEditContent || !FREE_TEXT_INDEX_TABS.includes(tab)) return;
+    const escape = foundry.utils.escapeHTML;
+    const result = await foundry.applications.api.DialogV2.prompt({
+      window: { title: localize("LOREKEEPER.Index.NewGroup") },
+      content: `<div class="form-group">
+        <label for="lorekeeper-new-group">${escape(localize(`LOREKEEPER.Index.GroupName.${tab}`))}</label>
+        <input id="lorekeeper-new-group" type="text" name="group" required autofocus />
+      </div>
+      <div class="form-group">
+        <label for="lorekeeper-new-group-entry">${escape(localize("LOREKEEPER.Index.FirstEntry"))}</label>
+        <input id="lorekeeper-new-group-entry" type="text" name="name" required />
+      </div>`,
+      ok: {
+        label: localize("LOREKEEPER.Index.Create"),
+        callback: (_event, button) => ({
+          group: button.form.elements.group.value.trim(),
+          name: button.form.elements.name.value.trim()
+        })
+      },
+      rejectClose: false
+    });
+    if (!result) return;
+    if (!result.group || !result.name) {
+      ui.notifications.warn(localize("LOREKEEPER.Index.NewGroupIncomplete"));
+      return;
+    }
+    const patch = freeTextGroupPatch(tab, result.group);
+    const existing = groupEntriesForIndex(getEntries({ tab }), tab, key => localize(key))
+      .find(g => !g.ungrouped && g.key === indexGroupKey({ flags: { tabData: patch } }, tab));
+    if (existing) {
+      ui.notifications.warn(format("LOREKEEPER.Index.GroupExists", { group: existing.label }));
+      return;
+    }
+    const doc = await createEntry(tab, { name: result.name, tabData: patch });
+    if (this.activeTab === tab) this.selectedEntryId = doc.id;
+    this.#announcement = format("LOREKEEPER.Index.Created", { name: doc.name });
+    await this.render({ parts: ALL_PARTS });
+  }
+
+  /** Rename a free-text group by rewriting the field on every entry filed under it. */
+  static async #onRenameGroup(_ev, target) {
+    const tab = this.activeTab;
+    if (!this.#canEditContent || !FREE_TEXT_INDEX_TABS.includes(tab)) return;
+    const groupKey = target.dataset.groupKey;
+    const group = groupEntriesForIndex(getEntries({ tab }), tab, key => localize(key))
+      .find(g => g.key === groupKey);
+    if (!group || group.ungrouped) return;
+    const escape = foundry.utils.escapeHTML;
+    const name = await foundry.applications.api.DialogV2.prompt({
+      window: { title: format("LOREKEEPER.Index.RenameGroupOf", { group: group.label }) },
+      content: `<div class="form-group">
+        <label for="lorekeeper-rename-group">${escape(localize(`LOREKEEPER.Index.GroupName.${tab}`))}</label>
+        <input id="lorekeeper-rename-group" type="text" name="group" value="${escape(group.label)}" required autofocus />
+      </div>
+      <p class="hint">${escape(format("LOREKEEPER.Index.RenameGroupHint", { count: group.count }))}</p>`,
+      ok: {
+        label: localize("LOREKEEPER.Index.Rename"),
+        callback: (_event, button) => button.form.elements.group.value.trim()
+      },
+      rejectClose: false
+    });
+    if (!name || name === group.label) return;
+    const newKey = indexGroupKey({ flags: { tabData: freeTextGroupPatch(tab, name) } }, tab);
+    const mergeInto = newKey !== groupKey && groupEntriesForIndex(getEntries({ tab }), tab, key => localize(key))
+      .find(g => g.key === newKey);
+    if (mergeInto) {
+      const merge = await foundry.applications.api.DialogV2.confirm({
+        window: { title: localize("LOREKEEPER.Index.MergeTitle") },
+        content: `<p>${format("LOREKEEPER.Index.MergeGroups", {
+          group: escape(group.label),
+          target: escape(mergeInto.label)
+        })}</p>`
+      });
+      if (!merge) return;
+    }
+    const renamed = await renameIndexGroup(tab, groupKey, name);
+    if (renamed) this.#announcement = format("LOREKEEPER.Index.Renamed", { group: name });
+    await this.render({ parts: ALL_PARTS });
   }
 
   static #onNewBlock() {

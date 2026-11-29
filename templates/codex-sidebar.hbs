@@ -1,16 +1,41 @@
 <nav class="lk-sidebar" aria-label="{{lkLocalize 'LOREKEEPER.Labels.Index'}}">
   <div class="lk-index-scroll">
-    {{#if hasEntries}}
+    <div class="lk-index-rule">
+      <span class="lk-index-rule-label">{{ruleLabel}}</span>
+      {{#if canNewGroup}}
+        <button type="button" class="lk-ghost-btn lk-index-rule-btn" data-action="newGroup" aria-label="{{lkLocalize 'LOREKEEPER.Index.NewGroup'}}" data-tooltip>
+          <i class="fa-solid fa-folder-plus" aria-hidden="true"></i>
+        </button>
+      {{/if}}
+    </div>
+
+    {{#if hasGroups}}
       {{#each groups}}
-        <section class="lk-index-group" aria-label="{{label}}">
+        <section class="lk-index-group {{#if closed}}is-closed{{/if}} {{#unless count}}is-empty{{/unless}}" data-group-key="{{key}}" aria-label="{{label}}">
           <div class="lk-index-group-head">
-            <span class="lk-index-group-title">{{label}}</span>
-            <span class="lk-index-group-count">({{count}})</span>
+            <span class="lk-index-group-title" data-tooltip="{{label}}">{{label}}</span>
+            <span class="lk-index-group-tail">
+              {{#if (or canCreate renamable)}}
+                <span class="lk-index-group-actions">
+                  {{#if renamable}}
+                    <button type="button" class="lk-ghost-btn" data-action="renameGroup" data-group-key="{{key}}" aria-label="{{renameLabel}}" data-tooltip>
+                      <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                    </button>
+                  {{/if}}
+                  {{#if canCreate}}
+                    <button type="button" class="lk-ghost-btn" data-action="addToGroup" data-group-key="{{key}}" aria-label="{{addLabel}}" data-tooltip="{{addLabel}}<br>{{lkLocalize 'LOREKEEPER.Index.AddHint'}}">
+                      <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    </button>
+                  {{/if}}
+                </span>
+              {{/if}}
+              <span class="lk-index-group-count">({{count}})</span>
+            </span>
           </div>
 
           <ul class="lk-index-list">
             {{#each items}}
-              <li class="lk-index-item {{#if selected}}is-selected{{/if}} {{#unless revealed}}is-hidden{{/unless}}">
+              <li class="lk-index-item {{#if selected}}is-selected{{/if}} {{#unless revealed}}is-hidden{{/unless}}" data-entry-id="{{id}}" data-uuid="{{uuid}}">
                 <button
                   type="button"
                   id="lorekeeper-codex-entry-{{id}}"
@@ -29,7 +54,7 @@
                 </button>
 
                 <span class="lk-index-right">
-                  {{#if ../../isGM}}
+                  {{#if @root.isGM}}
                     <span class="lk-index-gm-actions">
                       <button
                         type="button"
@@ -41,16 +66,19 @@
                       >
                         <i class="fa-solid {{#if revealed}}fa-eye{{else}}fa-eye-slash{{/if}}" aria-hidden="true"></i>
                       </button>
-                      {{#unless isFirst}}
-                        <button type="button" class="lk-ghost-btn" data-action="moveEntryUp" data-entry-id="{{id}}" aria-label="{{lkLocalize 'LOREKEEPER.Actions.MoveUp'}}" data-tooltip>
+                      {{#if prevId}}
+                        <button type="button" class="lk-ghost-btn" data-action="moveEntryUp" data-entry-id="{{id}}" data-anchor-id="{{prevId}}" aria-label="{{lkLocalize 'LOREKEEPER.Actions.MoveUp'}}" data-tooltip>
                           <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
                         </button>
-                      {{/unless}}
-                      {{#unless isLast}}
-                        <button type="button" class="lk-ghost-btn" data-action="moveEntryDown" data-entry-id="{{id}}" aria-label="{{lkLocalize 'LOREKEEPER.Actions.MoveDown'}}" data-tooltip>
+                      {{/if}}
+                      {{#if nextId}}
+                        <button type="button" class="lk-ghost-btn" data-action="moveEntryDown" data-entry-id="{{id}}" data-anchor-id="{{nextId}}" aria-label="{{lkLocalize 'LOREKEEPER.Actions.MoveDown'}}" data-tooltip>
                           <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
                         </button>
-                      {{/unless}}
+                      {{/if}}
+                      <button type="button" class="lk-ghost-btn" data-action="moveEntryTo" data-entry-id="{{id}}" aria-label="{{lkLocalize 'LOREKEEPER.Index.MoveTo'}}" data-tooltip>
+                        <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i>
+                      </button>
                     </span>
                   {{/if}}
                   {{#if rightMeta}}
@@ -59,6 +87,29 @@
                 </span>
               </li>
             {{/each}}
+
+            {{#if quickCreate}}
+              <li class="lk-index-quick">
+                <input
+                  type="text"
+                  id="{{quickCreateId}}"
+                  class="lk-index-quick-input"
+                  value="{{quickCreate.value}}"
+                  placeholder="{{lkLocalize 'LOREKEEPER.Index.QuickCreatePlaceholder'}}"
+                  aria-label="{{addLabel}}"
+                  aria-describedby="{{quickCreateId}}-hint"
+                  autocomplete="off"
+                />
+                <button type="button" class="lk-ghost-btn" data-action="addToGroup" data-group-key="{{key}}" data-full="true" aria-label="{{lkLocalize 'LOREKEEPER.Index.OpenFullEditor'}}" data-tooltip>
+                  <i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i>
+                </button>
+                <span id="{{quickCreateId}}-hint" class="lk-index-quick-hint">{{lkLocalize "LOREKEEPER.Index.QuickCreateHint"}}</span>
+              </li>
+            {{else}}
+              {{#unless count}}
+                <li class="lk-index-empty-group">{{lkLocalize "LOREKEEPER.Index.EmptyGroup"}}</li>
+              {{/unless}}
+            {{/if}}
           </ul>
         </section>
       {{/each}}

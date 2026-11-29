@@ -9,17 +9,23 @@ import {
 } from "../constants.mjs";
 import {
   advanceRevision,
+  FREE_TEXT_INDEX_TABS,
+  indexGroupKey,
+  indexGroupPatch,
   matchesSearch,
   mergeReadMarker,
   mergeEdit,
   nextRevision,
   normalizeEntryFlags,
   normalizeSubItems,
+  planEntryOrder,
   projectEntryView,
+  renameGroupPatch,
   resolveDefaultOwnership,
   sortBlocks,
   sortEntries,
-  toggleSecretSection
+  toggleSecretSection,
+  UNGROUPED_KEY
 } from "./helpers.mjs";
 import { emitRevealNotification } from "../socket.mjs";
 import { localize } from "../i18n.mjs";
@@ -274,6 +280,16 @@ export async function createEntry(tab, data) {
 }
 
 /**
+ * `tabData` fields that file a new or moved entry under an index group, or `null` when
+ * the key is not a valid destination of the tab.
+ * @param {string} tab
+ * @param {string} groupKey
+ */
+export function resolveGroupPatch(tab, groupKey) {
+  return indexGroupPatch(tab, groupKey, getEntries({ tab }));
+}
+
+/**
  * Update an existing Lorekeeper entry's base metadata (GM only).
  * @param {string} entryId
  * @param {object} data
@@ -378,37 +394,100 @@ async function revealEntry(entryId, revealed, { silent = false } = {}) {
 }
 
 /**
- * Swap manual sort order of an entry with its neighbor in the same tab (GM only).
- * @param {string} entryId
- * @param {"up"|"down"} direction
+ * Entry flags after filing it under another index group. Reveal revisions are left out
+ * so the flag merge keeps the stored values: filing is never a reveal.
+ * @param {JournalEntry} doc
+ * @param {object} patch  Partial `tabData`.
+ * @returns {object|null}  `null` when the patch changes nothing.
  */
-export async function reorderEntry(entryId, direction) {
-  if (!game.user?.isGM) return;
-  const tab = game.journal.get(entryId)?.flags?.[MODULE_ID]?.tab;
-  if (!tab) return;
-  // Sorting rewrites the whole tab, so moves in the same tab queue behind each other.
-  return withEntryLock(`tab:${tab}`, () => moveEntry(entryId, direction));
+function filedFlags(doc, patch) {
+  const current = doc.flags[MODULE_ID] ?? {};
+  const tabData = { ...(current.tabData ?? {}), ...patch };
+  const merged = normalizeEntryFlags({ ...current, tabData }, current.tab);
+  const before = normalizeEntryFlags(current, current.tab);
+  if (JSON.stringify(merged.tabData) === JSON.stringify(before.tabData) && merged.status === before.status) return null;
+  delete merged.lastRevealedAt;
+  delete merged.entryRevealedAt;
+  return merged;
 }
 
-async function moveEntry(entryId, direction) {
-  const target = game.journal.get(entryId);
-  if (!target || !isCodexJournal(target)) return;
-  const tab = target.flags[MODULE_ID].tab;
+/**
+ * Move an entry in the index (GM only): optionally file it under another group and/or
+ * place it before or after a sibling. Group and order change in one queued write.
+ * @param {string} entryId
+ * @param {{ groupKey?: string, anchorId?: string|null, position?: "before"|"after" }} move
+ *   `groupKey` is a stable key from `indexGroupKey`; `anchorId` resolves against the full tab.
+ * @returns {Promise<boolean>} Whether anything was written.
+ */
+export async function moveEntry(entryId, move = {}) {
+  if (!game.user?.isGM) return false;
+  const tab = game.journal.get(entryId)?.flags?.[MODULE_ID]?.tab;
+  if (!tab) return false;
+  // Sorting rewrites the whole tab and filing edits the entry: queue on both, tab first.
+  return withEntryLock(`tab:${tab}`, () => withEntryLock(entryId, () => writeMove(entryId, tab, move)));
+}
+
+async function writeMove(entryId, tab, { groupKey, anchorId = null, position = "after" }) {
+  const doc = game.journal.get(entryId);
+  if (!doc || !isCodexJournal(doc) || doc.flags[MODULE_ID].tab !== tab) return false;
   const list = getEntries({ tab });
-  const idx = list.findIndex(e => e.id === entryId);
-  const swapIdx = direction === "up" ? idx - 1 : idx + 1;
-  if (idx < 0 || swapIdx < 0 || swapIdx >= list.length) return;
 
-  // Normalize sort values cleanly to guarantee deterministic ordering
-  const reordered = [...list];
-  const [moved] = reordered.splice(idx, 1);
-  reordered.splice(swapIdx, 0, moved);
+  let flags = null;
+  // Already filed there: only reorder (never rewrite the member's own spelling).
+  if (groupKey != null && groupKey !== indexGroupKey({ flags: doc.flags[MODULE_ID] }, tab)) {
+    const patch = indexGroupPatch(tab, groupKey, list);
+    if (!patch) return false;
+    flags = filedFlags(doc, patch);
+  }
 
-  const updates = reordered.map((item, i) => ({
-    _id: item.id,
-    sort: (i + 1) * 100
-  }));
+  // Validate the anchor inside the queue: it must still sit in the group the entry is
+  // filed under after the move, else the entry lands at the end of that group.
+  const targetKey = indexGroupKey({ flags: flags ?? doc.flags[MODULE_ID] }, tab);
+  const anchor = list.find(e => e.id === anchorId);
+  if (!anchor || indexGroupKey(anchor, tab) !== targetKey) {
+    if (!flags) anchorId = null;
+    else {
+      anchorId = list.filter(e => e.id !== entryId && indexGroupKey(e, tab) === targetKey).at(-1)?.id ?? null;
+      position = "after";
+    }
+  }
+  const order = planEntryOrder(list, entryId, { anchorId, position, keyOf: e => indexGroupKey(e, tab) });
+  const updates = order
+    ? order.map((id, i) => ({ _id: id, sort: (i + 1) * 100 }))
+    : [];
+  if (flags) {
+    const own = updates.find(u => u._id === entryId);
+    if (own) own[`flags.${MODULE_ID}`] = flags;
+    else updates.push({ _id: entryId, [`flags.${MODULE_ID}`]: flags });
+  }
+  if (!updates.length) return false;
   await JournalEntry.updateDocuments(updates);
+  return true;
+}
+
+/**
+ * Rename a free-text index group (affiliation, act or chapter) on every entry filed
+ * under it (GM only). Each entry is re-read in its own queue, so an entry edited or
+ * moved meanwhile is left alone.
+ * @param {string} tab
+ * @param {string} groupKey
+ * @param {string} name
+ * @returns {Promise<number>} How many entries were renamed.
+ */
+export async function renameIndexGroup(tab, groupKey, name) {
+  if (!game.user?.isGM || !FREE_TEXT_INDEX_TABS.includes(tab) || groupKey === UNGROUPED_KEY) return 0;
+  const members = getEntries({ tab }).filter(e => indexGroupKey(e, tab) === groupKey);
+  const results = await Promise.all(members.map(member => withEntryLock(member.id, async () => {
+    const doc = game.journal.get(member.id);
+    const current = doc?.flags?.[MODULE_ID];
+    if (!current || indexGroupKey({ flags: current }, tab) !== groupKey) return false;
+    const patch = renameGroupPatch(tab, current.tabData, name);
+    const flags = patch && filedFlags(doc, patch);
+    if (!flags) return false;
+    await doc.update({ [`flags.${MODULE_ID}`]: flags });
+    return true;
+  })));
+  return results.filter(Boolean).length;
 }
 
 /**
