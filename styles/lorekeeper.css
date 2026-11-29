@@ -217,6 +217,7 @@
 
 /* Left Floating Grouped Index (Ember-style, zero chrome) */
 .lk-sidebar {
+  --lk-index-gutter: 1.25rem;
   grid-area: sidebar;
   position: relative;
   z-index: 1;
@@ -231,9 +232,12 @@
 .lk-index-scroll {
   flex: 1;
   width: 100%;
-  max-width: 245px;
+  max-width: calc(245px + var(--lk-index-gutter));
   overflow-y: auto;
-  padding: 1rem 0.5rem 2.5rem 0;
+  /* The gutter holds the unread/lock marks and keeps focus rings off the clipping edge;
+     the negative margin keeps titles and names on the sidebar's grid line. */
+  margin-inline-start: calc(-1 * var(--lk-index-gutter));
+  padding: 1rem 0.5rem 2.5rem var(--lk-index-gutter);
   display: flex;
   flex-direction: column;
   gap: 1.35rem;
@@ -320,8 +324,20 @@
   font: inherit;
   line-height: inherit;
   justify-content: flex-start;
+  position: relative;
   text-align: start;
   cursor: pointer;
+}
+
+/* Marks hang in the gutter so every name starts on the same line as its group title. */
+.lk-index-marks {
+  position: absolute;
+  inset-inline-end: calc(100% + 0.3rem);
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
 }
 
 .lk-index-item:focus-within .lk-index-gm-actions {

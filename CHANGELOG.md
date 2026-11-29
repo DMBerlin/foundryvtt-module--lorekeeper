@@ -13,6 +13,7 @@ Não edite as seções de versão à mão.
 ### Fixed
 
 - Índice lateral: nomes voltam a ficar alinhados à esquerda e o clique não deixa mais a moldura de foco do core; o contorno de foco aparece só na navegação por teclado.
+- Índice lateral: cadeado e ponto de não lido ficam numa margem à esquerda, alinhando todos os nomes ao título do grupo, e o contorno de foco não é mais cortado pela borda da rolagem.
 
 ## v0.2.1 - 2026-11-29
 
