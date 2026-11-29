@@ -146,7 +146,7 @@ try {
     }
   }));
 
-  for (const mode of ["untouched", "caret moved", "source mode opened"]) {
+  for (const mode of ["untouched", "caret moved", "source mode opened", "source mode round trip"]) {
     await step(`a stale block editor save keeps a concurrent secret toggle (${mode})`, async () => {
       await page.evaluate(async () => {
         const { LorekeeperBlockEditor } = await import("/modules/lorekeeper/scripts/apps/block-editor.mjs");
@@ -165,9 +165,13 @@ try {
       if (mode === "caret moved") {
         await pm.locator(".ProseMirror p").first().click();
         await page.keyboard.press("End");
-      } else if (mode === "source mode opened") {
+      } else if (mode.startsWith("source mode")) {
         await pm.locator("[data-action='source-code']").click();
         await pm.locator(".source-editor").waitFor();
+        if (mode === "source mode round trip") {
+          await pm.locator("[data-action='source-code']").click();
+          await pm.locator(".source-editor").waitFor({ state: "detached" });
+        }
       }
       const after = await page.evaluate(async () => {
         const repo = await import("/modules/lorekeeper/scripts/data/repository.mjs");
@@ -188,6 +192,38 @@ try {
       assert.deepEqual(after, { edited: true, revealed: true, literal: true });
     });
   }
+
+  await step("a rich-text edit that only differs after normalization still saves", async () => {
+    await page.evaluate(async () => {
+      const { LorekeeperBlockEditor } = await import("/modules/lorekeeper/scripts/apps/block-editor.mjs");
+      const entry = game.journal.find(j => j.flags.lorekeeper?.demo && j.pages.size);
+      const pg = entry.pages.contents[0];
+      window.lkLiteral = { pg, original: pg.system.content };
+      await pg.update({ "system.content": "<p>Literal &amp;copy;</p>" });
+      const editor = LorekeeperBlockEditor.open({ entryId: entry.id, blockId: pg.id });
+      while (!editor.rendered) await new Promise(r => setTimeout(r, 50));
+      window.lkLiteral.editor = editor;
+    });
+    const pm = page.locator("[id^='lorekeeper-block-editor-'] prose-mirror[name='content']");
+    const paragraph = pm.locator(".ProseMirror[contenteditable='true'] p", { hasText: "Literal &copy;" });
+    await paragraph.click();
+    await page.keyboard.press("End");
+    for (let i = 0; i < "&copy;".length; i++) await page.keyboard.press("Backspace");
+    await page.keyboard.type("\u00a9");
+    await page.waitForFunction(() => document.querySelector(
+      "[id^='lorekeeper-block-editor-'] prose-mirror[name='content']"
+    )?.value === "<p>Literal \u00a9</p>", null, { timeout: 3000 });
+    const content = await page.evaluate(async () => {
+      const { pg, original, editor } = window.lkLiteral;
+      await editor.submit();
+      await editor.close({ animate: false });
+      const saved = pg.system.content;
+      await pg.update({ "system.content": original });
+      delete window.lkLiteral;
+      return saved;
+    });
+    assert.equal(content, "<p>Literal \u00a9</p>");
+  });
 
   await step("openEntry lands on its target even with an unrelated search active", async () => {
     const id = await page.evaluate(async () => {

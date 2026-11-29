@@ -4,24 +4,21 @@ import { localize } from "../i18n.mjs";
 import { LorekeeperEditorBase } from "./editor-base.mjs";
 
 /**
- * Whether the editor still holds the document it opened with. The editor reports its
- * document re-serialized (and source mode pretty-prints it), so the raw value differs
- * from the stored HTML without edits. That serialization does not always parse back to
- * itself (e.g. escaped entities), so compare with the opened document's own
- * serialization, then with both normalized once more.
- * @param {string} value   Current editor value.
- * @param {string} stored  HTML the editor opened with.
+ * The exact values ProseMirror reports for stored HTML that has not been edited: the
+ * stored HTML itself, its rich-text serialization and its source-mode serialization.
+ * @param {string} stored
+ * @returns {string[]}
  */
-function isUnchangedContent(value, stored) {
-  if (value === stored) return true;
+function pristineValues(stored) {
+  const values = [stored];
   try {
     const { dom } = foundry.prosemirror;
-    const normalize = html => dom.serializeString(dom.parseString(String(html ?? "")).content);
-    const opened = normalize(stored);
-    return value === opened || normalize(value) === normalize(opened);
+    const doc = dom.parseString(stored);
+    values.push(dom.serializeString(doc.content), dom.serializeString(doc.content, { spaces: 4 }));
   } catch {
-    return false;
+    // Without ProseMirror only the stored HTML counts as unchanged.
   }
+  return values;
 }
 
 export class LorekeeperBlockEditor extends LorekeeperEditorBase {
@@ -62,6 +59,14 @@ export class LorekeeperBlockEditor extends LorekeeperEditorBase {
   /** Stored content shown on open; ProseMirror may re-serialize it without user edits. */
   #initialContent = "";
 
+  /**
+   * Editor values known to hold the opened content without edits. Switching between rich
+   * text and source mode re-serializes the content, so a switch made while the content is
+   * pristine adds the new mode's value.
+   * @type {Set<string>}
+   */
+  #pristineContent = new Set();
+
   constructor({ entryId, blockId = null, onSaved = null, id } = {}) {
     super({ id });
     this.entryId = entryId;
@@ -93,8 +98,27 @@ export class LorekeeperBlockEditor extends LorekeeperEditorBase {
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
     if (!this.blockId) return;
+    this.#pristineContent = new Set(pristineValues(this.#initialContent));
+    this.#trackSourceToggle();
     const formData = new foundry.applications.ux.FormDataExtended(this.element);
     this.#base = this.#readPayload(formData.object, this.#initialContent);
+  }
+
+  /** Keep {@link #pristineContent} in step with rich text / source mode switches. */
+  #trackSourceToggle() {
+    const pm = this.element.querySelector("prose-mirror[name='content']");
+    if (!pm) return;
+    let pristine = false;
+    const isToggle = event => event.target instanceof Element
+      && Boolean(event.target.closest("[data-action='source-code']"));
+    // The menu runs the switch from the button's own click handler, between these two.
+    pm.addEventListener("click", event => {
+      if (isToggle(event)) pristine = this.#pristineContent.has(pm.value);
+    }, { capture: true });
+    pm.addEventListener("click", event => {
+      if (isToggle(event) && pristine) this.#pristineContent.add(pm.value);
+      pristine = false;
+    });
   }
 
   /**
@@ -105,7 +129,7 @@ export class LorekeeperBlockEditor extends LorekeeperEditorBase {
   #readContent(raw) {
     const pm = this.element.querySelector("prose-mirror[name='content']");
     const value = pm ? pm.value : String(raw.content ?? "");
-    return isUnchangedContent(value, this.#initialContent) ? this.#initialContent : value;
+    return this.#pristineContent.has(value) ? this.#initialContent : value;
   }
 
   /**
