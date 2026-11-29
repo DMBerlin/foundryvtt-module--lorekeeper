@@ -153,7 +153,9 @@ try {
         const entry = game.journal.find(j => j.flags.lorekeeper?.demo && j.pages.size);
         const pg = entry.pages.contents[0];
         window.lkStale = { pg, original: { name: pg.name, content: pg.system.content } };
-        await pg.update({ "system.content": `${pg.system.content}<section class="secret" id="secret-stale"><p>s</p></section>` });
+        await pg.update({
+          "system.content": `${pg.system.content}<p>Literal &amp;copy;</p><section class="secret" id="secret-stale"><p>s</p></section>`
+        });
         const editor = LorekeeperBlockEditor.open({ entryId: entry.id, blockId: pg.id });
         while (!editor.rendered) await new Promise(r => setTimeout(r, 50));
         window.lkStale.editor = editor;
@@ -176,13 +178,14 @@ try {
         await editor.close({ animate: false });
         const state = {
           edited: pg.name === `${original.name} (edited)`,
-          revealed: pg.system.content.includes('class="secret revealed" id="secret-stale"')
+          revealed: pg.system.content.includes('class="secret revealed" id="secret-stale"'),
+          literal: pg.system.content.includes("<p>Literal &amp;copy;</p>")
         };
         await pg.update({ name: original.name, "system.content": original.content });
         delete window.lkStale;
         return state;
       });
-      assert.deepEqual(after, { edited: true, revealed: true });
+      assert.deepEqual(after, { edited: true, revealed: true, literal: true });
     });
   }
 

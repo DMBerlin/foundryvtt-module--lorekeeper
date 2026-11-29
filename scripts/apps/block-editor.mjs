@@ -4,17 +4,21 @@ import { localize } from "../i18n.mjs";
 import { LorekeeperEditorBase } from "./editor-base.mjs";
 
 /**
- * Whether two HTML strings hold the same ProseMirror document. The editor re-serializes
- * stored HTML (and source mode pretty-prints it), so raw strings differ without edits.
- * @param {string} a
- * @param {string} b
+ * Whether the editor still holds the document it opened with. The editor reports its
+ * document re-serialized (and source mode pretty-prints it), so the raw value differs
+ * from the stored HTML without edits. That serialization does not always parse back to
+ * itself (e.g. escaped entities), so compare with the opened document's own
+ * serialization, then with both normalized once more.
+ * @param {string} value   Current editor value.
+ * @param {string} stored  HTML the editor opened with.
  */
-function sameRichText(a, b) {
-  if (a === b) return true;
+function isUnchangedContent(value, stored) {
+  if (value === stored) return true;
   try {
     const { dom } = foundry.prosemirror;
     const normalize = html => dom.serializeString(dom.parseString(String(html ?? "")).content);
-    return normalize(a) === normalize(b);
+    const opened = normalize(stored);
+    return value === opened || normalize(value) === normalize(opened);
   } catch {
     return false;
   }
@@ -101,7 +105,7 @@ export class LorekeeperBlockEditor extends LorekeeperEditorBase {
   #readContent(raw) {
     const pm = this.element.querySelector("prose-mirror[name='content']");
     const value = pm ? pm.value : String(raw.content ?? "");
-    return sameRichText(value, this.#initialContent) ? this.#initialContent : value;
+    return isUnchangedContent(value, this.#initialContent) ? this.#initialContent : value;
   }
 
   /**
