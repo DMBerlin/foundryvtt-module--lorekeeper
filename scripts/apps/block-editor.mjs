@@ -104,21 +104,24 @@ export class LorekeeperBlockEditor extends LorekeeperEditorBase {
     this.#base = this.#readPayload(formData.object, this.#initialContent);
   }
 
-  /** Keep {@link #pristineContent} in step with rich text / source mode switches. */
+  /**
+   * Keep {@link #pristineContent} in step with switches between rich text and source
+   * mode, however they happen (the source toggle, the menu's Save, Ctrl+S in source).
+   * Whether the content was pristine is noted before each click or key reaches the
+   * editor; a switch re-serializes the content, and the new value is pristine only if
+   * the old one was.
+   */
   #trackSourceToggle() {
     const pm = this.element.querySelector("prose-mirror[name='content']");
     if (!pm) return;
     let pristine = false;
-    const isToggle = event => event.target instanceof Element
-      && Boolean(event.target.closest("[data-action='source-code']"));
-    // The menu runs the switch from the button's own click handler, between these two.
-    pm.addEventListener("click", event => {
-      if (isToggle(event)) pristine = this.#pristineContent.has(pm.value);
-    }, { capture: true });
-    pm.addEventListener("click", event => {
-      if (isToggle(event) && pristine) this.#pristineContent.add(pm.value);
-      pristine = false;
-    });
+    const note = () => { pristine = this.#pristineContent.has(pm.value); };
+    for (const type of ["pointerdown", "click", "keydown"]) pm.addEventListener(type, note, { capture: true });
+    const isSourceEditor = node => node instanceof Element && node.classList.contains("source-editor");
+    new MutationObserver(records => {
+      const switched = records.some(r => [...r.addedNodes, ...r.removedNodes].some(isSourceEditor));
+      if (switched && pristine) this.#pristineContent.add(pm.value);
+    }).observe(pm, { childList: true, subtree: true });
   }
 
   /**

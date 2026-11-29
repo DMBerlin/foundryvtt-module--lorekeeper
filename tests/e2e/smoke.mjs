@@ -146,7 +146,7 @@ try {
     }
   }));
 
-  for (const mode of ["untouched", "caret moved", "source mode opened", "source mode round trip"]) {
+  for (const mode of ["untouched", "caret moved", "source mode opened", "source mode round trip", "source mode left by Save"]) {
     await step(`a stale block editor save keeps a concurrent secret toggle (${mode})`, async () => {
       await page.evaluate(async () => {
         const { LorekeeperBlockEditor } = await import("/modules/lorekeeper/scripts/apps/block-editor.mjs");
@@ -168,8 +168,8 @@ try {
       } else if (mode.startsWith("source mode")) {
         await pm.locator("[data-action='source-code']").click();
         await pm.locator(".source-editor").waitFor();
-        if (mode === "source mode round trip") {
-          await pm.locator("[data-action='source-code']").click();
+        if (mode !== "source mode opened") {
+          await pm.locator(mode === "source mode round trip" ? "[data-action='source-code']" : "[data-action='save']").click();
           await pm.locator(".source-editor").waitFor({ state: "detached" });
         }
       }
