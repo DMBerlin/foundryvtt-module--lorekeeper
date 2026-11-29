@@ -207,9 +207,9 @@ try {
     const pm = page.locator("[id^='lorekeeper-block-editor-'] prose-mirror[name='content']");
     const paragraph = pm.locator(".ProseMirror[contenteditable='true'] p", { hasText: "Literal &copy;" });
     await paragraph.click();
-    await page.keyboard.press("End");
-    for (let i = 0; i < "&copy;".length; i++) await page.keyboard.press("Backspace");
-    await page.keyboard.type("\u00a9");
+    // Replace by typing over a selection: repeated Backspace is unreliable in headless Chromium.
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("Literal \u00a9");
     await page.waitForFunction(() => document.querySelector(
       "[id^='lorekeeper-block-editor-'] prose-mirror[name='content']"
     )?.value === "<p>Literal \u00a9</p>", null, { timeout: 3000 });
