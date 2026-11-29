@@ -34,6 +34,9 @@ const COVERED_REGIONS = ["interface", "hud", "board", "camera-views", "pause"];
 /** `data-*` keys that, with `data-action`, identify a control across re-renders. */
 const FOCUS_KEYS = [["blockId", "block-id"], ["itemId", "item-id"], ["entryId", "entry-id"], ["tab", "tab"]];
 
+/** Module keybindings that must still reach the KeyboardManager while the workspace is shielded. */
+const CODEX_KEYBINDINGS = ["toggleCodex", "closeCodex"];
+
 const ALL_PARTS = ["header", "sidebar", "detail"];
 const REFRESH_DEBOUNCE_MS = 50;
 
@@ -43,6 +46,22 @@ const REFRESH_DEBOUNCE_MS = 50;
  * @param {JournalEntryPage|null} page
  * @param {boolean} showSecrets
  */
+/**
+ * Whether a keydown matches one of the codex keybindings, mirroring core matching
+ * (physical code, or the logical key in universal mode) with exact modifiers.
+ * @param {KeyboardEvent} event
+ */
+function matchesCodexBinding(event) {
+  const { KeyboardManager } = foundry.helpers.interaction;
+  const context = KeyboardManager.getKeyboardEventContext(event);
+  const keys = new Set([context.key]);
+  const logical = String(context.logicalKey ?? "");
+  if (logical.length === 1) keys.add(/\d/.test(logical) ? `Digit${logical}` : `Key${logical.toUpperCase()}`);
+  const modifiers = [...context.modifiers].sort().join("+");
+  return CODEX_KEYBINDINGS.some(action => (game.keybindings.get(MODULE_ID, action) ?? []).some(binding =>
+    keys.has(binding.key) && [...(binding.modifiers ?? [])].sort().join("+") === modifiers));
+}
+
 function enrichHtml(html, page, showSecrets) {
   return foundry.applications.ux.TextEditor.implementation.enrichHTML(String(html ?? ""), {
     relativeTo: page ?? undefined,
@@ -108,6 +127,10 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #opener = null;
   /** Workspace regions this app made inert while fullscreen. */
   #inertRegions = [];
+  /** Whether the fullscreen keyboard shield is listening. */
+  #shielding = false;
+  /** Key codes whose keydown was shielded, so their keyup is shielded too. */
+  #shieldedKeys = new Set();
   #hasArtPillar = false;
   #gmSelectedEntryId = null;
   /** Entry revision shown in the detail pane, marked read once rendered: `{ entryId, revision }`. */
@@ -171,22 +194,81 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /**
-   * Fullscreen covers the whole workspace, so keep keyboard navigation out of it.
-   * Overlay mode stays non-modal.
-   * @param {boolean} covering
+   * Fullscreen covers the whole workspace, so keep keyboard navigation and canvas
+   * shortcuts out of it. Overlay mode stays non-modal.
+   * @returns {boolean} Whether the workspace was covered by this call.
    */
-  #setWorkspaceCovered(covering) {
-    if (!covering) {
-      for (const el of this.#inertRegions) el.inert = false;
-      this.#inertRegions = [];
-      return;
-    }
-    if (this.#inertRegions.length) return;
+  #coverWorkspace() {
+    if (this.#shielding) return false;
     for (const id of COVERED_REGIONS) {
       const el = document.getElementById(id);
       if (!el || el.inert) continue;
       el.inert = true;
       this.#inertRegions.push(el);
+    }
+    document.addEventListener("keydown", this.#onShieldedKey);
+    document.addEventListener("keyup", this.#onShieldedKey);
+    this.#shielding = true;
+    return true;
+  }
+
+  /** Undo {@link #coverWorkspace}. Idempotent, so every exit path can call it. */
+  #releaseWorkspace() {
+    for (const el of this.#inertRegions) el.inert = false;
+    this.#inertRegions = [];
+    document.removeEventListener("keydown", this.#onShieldedKey);
+    document.removeEventListener("keyup", this.#onShieldedKey);
+    this.#shieldedKeys.clear();
+    this.#shielding = false;
+  }
+
+  /**
+   * Leave the workspace usable once the codex element is gone: release the shield and
+   * return focus to the opener, unless the user already moved focus elsewhere.
+   */
+  #teardownSession() {
+    this.#releaseWorkspace();
+    const opener = this.#opener;
+    this.#opener = null;
+    const active = document.activeElement;
+    const focusLost = !active || active === document.body || !active.isConnected;
+    if (focusLost && opener?.isConnected && !opener.inert) opener.focus({ preventScroll: true });
+  }
+
+  /**
+   * Core's KeyboardManager listens on `window`, and buttons outside a form do not count as
+   * focused inputs, so canvas shortcuts (Delete, undo, arrows...) would act on hidden
+   * placeables. Stopping propagation at `document` keeps native key behavior (Tab, Enter)
+   * while letting ESC, typing, other windows and the codex keybindings through.
+   * @param {KeyboardEvent} event
+   */
+  #onShieldedKey = event => {
+    if (event.type === "keyup") {
+      if (this.#shieldedKeys.delete(event.code)) event.stopPropagation();
+      return;
+    }
+    if (event.key === "Escape" || event.isComposing || game.keyboard?.hasFocus) return;
+    const { KeyboardManager } = foundry.helpers.interaction;
+    if (Object.values(KeyboardManager.MODIFIER_CODES).some(codes => codes.includes(event.code))) return;
+    const target = event.target;
+    const inOtherWindow = target instanceof Element && !this.element?.contains(target)
+      && Boolean(target.closest(".application, .app"));
+    if (inOtherWindow || matchesCodexBinding(event)) return;
+    this.#shieldedKeys.add(event.code);
+    event.stopPropagation();
+  };
+
+  /**
+   * A failed render removes the element without calling `_onClose`, so release the
+   * workspace here as well.
+   * @inheritDoc
+   */
+  async render(options, _options) {
+    try {
+      return await super.render(options, _options);
+    } catch (err) {
+      if (!this.element?.isConnected) this.#teardownSession();
+      throw err;
     }
   }
 
@@ -225,10 +307,13 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.element.dataset.displayMode = displayMode;
     this.element.dataset.hasArt = String(this.#hasArtPillar);
     this.element.dataset.playerPreview = String(this.playerPreview && Boolean(game.user?.isGM));
-    this.#setWorkspaceCovered(displayMode === DISPLAY_MODES.FULLSCREEN);
-    if (options.isFirstRender && displayMode === DISPLAY_MODES.FULLSCREEN
-      && !this.element.contains(document.activeElement)) {
-      this.element.querySelector(`#lorekeeper-codex-tab-${this.activeTab}`)?.focus();
+    if (displayMode === DISPLAY_MODES.FULLSCREEN) {
+      // Entering fullscreen (first render or a switch from overlay) moves focus inside.
+      if (this.#coverWorkspace() && !this.element.contains(document.activeElement)) {
+        this.element.querySelector(`#lorekeeper-codex-tab-${this.activeTab}`)?.focus();
+      }
+    } else {
+      this.#releaseWorkspace();
     }
     // Core hides reveal buttons on read-only sheets; do the same for players and the preview.
     const revealable = this.#canEditContent;
@@ -283,10 +368,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#clearSearch();
     this.#pendingRead = null;
     this.#refreshQueued = false;
-    this.#setWorkspaceCovered(false);
-    const opener = this.#opener;
-    this.#opener = null;
-    if (opener?.isConnected && !opener.inert) opener.focus({ preventScroll: true });
+    this.#teardownSession();
     super._onClose(options);
   }
 
