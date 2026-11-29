@@ -45,14 +45,17 @@ Não edite as seções de versão à mão.
 - Alterações de uma mesma entrada feitas pelo mesmo cliente de Mestre (revelações, segredos, objetivos, traços, edições) são serializadas e não se sobrescrevem; a revisão calculada nesse cliente não regride, e editar uma entrada não reescreve mais lastRevealedAt.
 - openEntry limpa a busca ativa para sempre exibir a entrada alvo, e o foco do teclado é mantido ao alternar objetivos e traços.
 - No modo overlay, ESC deixa o núcleo soltar objetos controlados no canvas antes de fechar o Codex.
-- Revelar um bloco sempre avança a revisão da entrada, inclusive em entradas ocultas por padrão, para que jogadores com permissão individual possam marcá-lo como lido.
+- O "não lido" e o toast consideram só o que cada jogador vê: um bloco revelado apenas para outro jogador não marca a entrada nem notifica os demais.
 - Jogadores e a prévia de jogador do Mestre não veem mais o botão de revelar/ocultar segredos nativos no Codex.
 - No modo tela cheia, o foco vai para o Codex ao abrir, a área de trabalho coberta fica fora da navegação por teclado (inert) e o foco volta ao elemento anterior ao fechar.
 - Fechar a busca pelo botão cancela uma consulta pendente, sem deixar filtro invisível ativo.
+- No modo tela cheia, atalhos do canvas (Delete, desfazer, setas) não agem mais sobre tokens e objetos escondidos atrás do Codex; a área de trabalho é liberada também se uma renderização falhar.
+- Salvar um editor aberto há tempo grava só os campos alterados nele, preservando revelações, segredos e objetivos mudados enquanto isso; reordenar blocos e entradas também entra na fila de escrita.
+- Ao trocar de overlay para tela cheia o foco vai para o Codex, e ao fechar só volta ao elemento anterior se o foco não tiver ido para outro lugar.
 
 ### Security
 
-- Notificações via socket só são aceitas quando enviadas por um Mestre e carregam apenas o `entryId`; o toast não usa mais `innerHTML`.
+- Notificações via socket só são aceitas quando enviadas por um Mestre e carregam apenas IDs (`entryId` e, em blocos, `blockId`); o toast não usa mais `innerHTML`.
 
 ### Removed
 
