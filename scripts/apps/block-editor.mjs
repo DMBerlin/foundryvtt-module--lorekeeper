@@ -3,6 +3,23 @@ import { createBlock, getEntryById, updateBlock } from "../data/repository.mjs";
 import { localize } from "../i18n.mjs";
 import { LorekeeperEditorBase } from "./editor-base.mjs";
 
+/**
+ * Whether two HTML strings hold the same ProseMirror document. The editor re-serializes
+ * stored HTML (and source mode pretty-prints it), so raw strings differ without edits.
+ * @param {string} a
+ * @param {string} b
+ */
+function sameRichText(a, b) {
+  if (a === b) return true;
+  try {
+    const { dom } = foundry.prosemirror;
+    const normalize = html => dom.serializeString(dom.parseString(String(html ?? "")).content);
+    return normalize(a) === normalize(b);
+  } catch {
+    return false;
+  }
+}
+
 export class LorekeeperBlockEditor extends LorekeeperEditorBase {
   static DEFAULT_OPTIONS = {
     classes: ["lorekeeper-app", "lorekeeper-editor"],
@@ -77,15 +94,14 @@ export class LorekeeperBlockEditor extends LorekeeperEditorBase {
   }
 
   /**
-   * Current editor content. An untouched editor reports the stored HTML, so a save that
-   * only changed metadata does not rewrite (or revert) the content.
+   * Current editor content. Content equivalent to what was opened reports the stored HTML,
+   * so a save that only changed metadata does not rewrite (or revert) the content.
    * @param {object} raw  Expanded form data.
    */
   #readContent(raw) {
     const pm = this.element.querySelector("prose-mirror[name='content']");
-    if (!pm) return String(raw.content ?? "");
-    const edited = pm.isDirty() || Boolean(pm.querySelector(":scope > .source-editor"));
-    return edited ? pm.value : this.#initialContent;
+    const value = pm ? pm.value : String(raw.content ?? "");
+    return sameRichText(value, this.#initialContent) ? this.#initialContent : value;
   }
 
   /**

@@ -146,23 +146,45 @@ try {
     }
   }));
 
-  await step("a stale block editor save keeps a concurrent secret toggle", () => page.evaluate(async () => {
-    const repo = await import("/modules/lorekeeper/scripts/data/repository.mjs");
-    const { LorekeeperBlockEditor } = await import("/modules/lorekeeper/scripts/apps/block-editor.mjs");
-    const entry = game.journal.find(j => j.flags.lorekeeper?.demo && j.pages.size);
-    const pg = entry.pages.contents[0];
-    const original = { name: pg.name, content: pg.system.content };
-    await pg.update({ "system.content": `${original.content}<section class="secret" id="secret-stale"><p>s</p></section>` });
-    const editor = LorekeeperBlockEditor.open({ entryId: entry.id, blockId: pg.id });
-    while (!editor.rendered) await new Promise(r => setTimeout(r, 50));
-    await repo.toggleBlockSecret(pg, "secret-stale");
-    editor.element.querySelector("[name='name']").value = `${original.name} (edited)`;
-    await editor.submit();
-    await editor.close({ animate: false });
-    const after = { name: pg.name, revealed: pg.system.content.includes('class="secret revealed" id="secret-stale"') };
-    await pg.update({ name: original.name, "system.content": original.content });
-    if (after.name !== `${original.name} (edited)` || !after.revealed) throw new Error(`stale save: ${JSON.stringify(after)}`);
-  }));
+  for (const mode of ["untouched", "caret moved", "source mode opened"]) {
+    await step(`a stale block editor save keeps a concurrent secret toggle (${mode})`, async () => {
+      await page.evaluate(async () => {
+        const { LorekeeperBlockEditor } = await import("/modules/lorekeeper/scripts/apps/block-editor.mjs");
+        const entry = game.journal.find(j => j.flags.lorekeeper?.demo && j.pages.size);
+        const pg = entry.pages.contents[0];
+        window.lkStale = { pg, original: { name: pg.name, content: pg.system.content } };
+        await pg.update({ "system.content": `${pg.system.content}<section class="secret" id="secret-stale"><p>s</p></section>` });
+        const editor = LorekeeperBlockEditor.open({ entryId: entry.id, blockId: pg.id });
+        while (!editor.rendered) await new Promise(r => setTimeout(r, 50));
+        window.lkStale.editor = editor;
+      });
+      const pm = page.locator("[id^='lorekeeper-block-editor-'] prose-mirror[name='content']");
+      await pm.locator(".ProseMirror").waitFor();
+      if (mode === "caret moved") {
+        await pm.locator(".ProseMirror p").first().click();
+        await page.keyboard.press("End");
+      } else if (mode === "source mode opened") {
+        await pm.locator("[data-action='source-code']").click();
+        await pm.locator(".source-editor").waitFor();
+      }
+      const after = await page.evaluate(async () => {
+        const repo = await import("/modules/lorekeeper/scripts/data/repository.mjs");
+        const { pg, original, editor } = window.lkStale;
+        await repo.toggleBlockSecret(pg, "secret-stale");
+        editor.element.querySelector("[name='name']").value = `${original.name} (edited)`;
+        await editor.submit();
+        await editor.close({ animate: false });
+        const state = {
+          edited: pg.name === `${original.name} (edited)`,
+          revealed: pg.system.content.includes('class="secret revealed" id="secret-stale"')
+        };
+        await pg.update({ name: original.name, "system.content": original.content });
+        delete window.lkStale;
+        return state;
+      });
+      assert.deepEqual(after, { edited: true, revealed: true });
+    });
+  }
 
   await step("openEntry lands on its target even with an unrelated search active", async () => {
     const id = await page.evaluate(async () => {
