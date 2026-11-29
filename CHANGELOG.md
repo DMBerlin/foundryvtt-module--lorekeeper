@@ -10,6 +10,10 @@ Não edite as seções de versão à mão.
 
 ## Unreleased
 
+## v0.2.0 - 2026-11-29
+
+**Compatibilidade:** Foundry VTT (mínimo 14, verificado 14.370)
+
 ### Added
 
 - Licença MIT (`LICENSE`) declarada no `module.json` e incluída nos pacotes de release.
