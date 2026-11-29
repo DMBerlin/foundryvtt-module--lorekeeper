@@ -596,7 +596,8 @@ export function projectEntryView(raw, { isGM, userId, readState, stripSecrets = 
           id: p.id,
           name: String(p.name ?? ""),
           sort: Number(p.sort ?? 0),
-          revealed: Boolean(p.revealed),
+          // A player only gets blocks they can see, including ones shared with them alone.
+          revealed: isGM ? Boolean(p.revealed) : true,
           isNew: Boolean(isGM ? p.revealed : p.visible) && revealedAt > (read.blocks.get(p.id) ?? read.fallback),
           inGameDate: String(sys.inGameDate ?? ""),
           revealedAt,
@@ -614,13 +615,13 @@ export function projectEntryView(raw, { isGM, userId, readState, stripSecrets = 
   // Players only resolve identity from blocks they can see.
   const identity = resolveEffectiveIdentity(
     { name: raw.name, flags },
-    blocks.map(b => ({ ...b, revealed: isGM ? b.revealed : true }))
+    blocks
   );
 
   // Unread follows what this viewer can see: the entry reveal plus each visible block's
   // reveal, tracked per block so a block shown only to someone else does not flag the
   // entry for everyone, and an older block granted later still counts as new.
-  const seenBlocks = blocks.filter(b => (isGM ? b.revealed : true) && b.revealedAt > 0);
+  const seenBlocks = blocks.filter(b => b.revealed && b.revealedAt > 0);
   const readMarker = { entry: entryRevealedAt, blocks: seenBlocks.map(b => [b.id, b.revealedAt]) };
   const revision = seenBlocks.reduce((max, b) => Math.max(max, b.revealedAt), entryRevealedAt);
   const entryVisible = Boolean(isGM ? raw.revealed : raw.visible);
@@ -638,7 +639,7 @@ export function projectEntryView(raw, { isGM, userId, readState, stripSecrets = 
     uuid: raw.uuid ?? "",
     name: String(raw.name ?? ""),
     sort: Number(raw.sort ?? 0),
-    revealed: Boolean(raw.revealed),
+    revealed: Boolean(isGM ? raw.revealed : raw.visible),
     revision,
     readMarker,
     unread: entryVisible && (entryRevealedAt > read.entry || blocks.some(b => b.isNew)),

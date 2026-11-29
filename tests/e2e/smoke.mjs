@@ -616,6 +616,10 @@ try {
         return result;
       }, { t: target, blockId: grantedBlock });
       assert.deepEqual(state, { unread: true, isNew: true });
+      const block = player.page.locator(blockSelector(grantedBlock));
+      await block.waitFor({ timeout: 5000 });
+      assert.deepEqual(await block.evaluate(el => ({ hidden: el.classList.contains("is-hidden"), lock: Boolean(el.querySelector(".fa-lock")) })),
+        { hidden: false, lock: false });
     });
 
     await step("granting the block to another player leaves an existing reader alone", async () => {

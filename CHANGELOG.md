@@ -59,6 +59,7 @@ Não edite as seções de versão à mão.
 - Conceder acesso pela janela de permissões nativa do Foundry conta como revelação só para quem ganhou acesso: a entrada/bloco aparece como novo e notifica esses jogadores, sem marcar de novo para quem já tinha lido.
 - Marcações de leitura simultâneas da mesma entrada entram em fila e não apagam mais blocos já vistos.
 - Atalho padrão para abrir o Codex passa a ser Shift+L, pois Shift+C é do atalho nativo de focar o chat no v14 e impedia o Codex de abrir.
+- Blocos e entradas compartilhados só com um jogador pela janela nativa de permissões não aparecem mais para ele esmaecidos e com o selo 'Trancado'.
 
 ### Security
 

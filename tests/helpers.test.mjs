@@ -211,6 +211,18 @@ test("projectEntryView gives the GM every block and flags future overrides", () 
   assert.deepEqual(view.flags.prepTags, ["vilã-secreta"]);
 });
 
+test("projectEntryView shows players what was shared with them alone as revealed", () => {
+  const raw = rawQuest();
+  raw.revealed = false;
+  raw.pages[1].visible = true;
+  const player = projectEntryView(raw, { isGM: false, readState: 0 });
+  assert.equal(player.revealed, true);
+  assert.deepEqual(player.blocks.map(b => [b.id, b.revealed]), [["p1", true], ["p2", true]]);
+  const gm = projectEntryView(raw, { isGM: true, readState: 0 });
+  assert.equal(gm.revealed, false);
+  assert.deepEqual(gm.blocks.map(b => [b.id, b.revealed]), [["p1", true], ["p2", false]]);
+});
+
 test("projectEntryView unread and isNew compare against the read revision", () => {
   const unseen = projectEntryView(rawQuest(), { isGM: false, readState: 1500 });
   assert.equal(unseen.unread, true);
