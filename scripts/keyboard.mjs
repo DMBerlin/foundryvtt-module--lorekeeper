@@ -66,3 +66,25 @@ export function runModuleBinding(event) {
   }
   return false;
 }
+
+/**
+ * Keep a physical key away from core until it is released. A Lorekeeper binding may close
+ * the codex (and its key shield) while the key is still held, and the key's auto-repeat
+ * would then reach core actions bound to it, such as token movement.
+ * @param {string} code  `KeyboardEvent#code` of the held key.
+ */
+export function holdKeyUntilRelease(code) {
+  const release = () => {
+    document.removeEventListener("keydown", swallow);
+    document.removeEventListener("keyup", swallow);
+    window.removeEventListener("blur", release);
+  };
+  const swallow = event => {
+    if (event.code !== code) return;
+    event.stopPropagation();
+    if (event.type === "keyup") release();
+  };
+  document.addEventListener("keydown", swallow);
+  document.addEventListener("keyup", swallow);
+  window.addEventListener("blur", release);
+}

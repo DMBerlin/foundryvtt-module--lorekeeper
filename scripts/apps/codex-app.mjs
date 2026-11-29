@@ -24,7 +24,7 @@ import {
 import { LorekeeperEntryEditor } from "./entry-editor.mjs";
 import { LorekeeperBlockEditor } from "./block-editor.mjs";
 import { format, hasKey, localize } from "../i18n.mjs";
-import { runModuleBinding } from "../keyboard.mjs";
+import { holdKeyUntilRelease, runModuleBinding } from "../keyboard.mjs";
 import { applyTheme } from "../themes/registry.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -236,7 +236,9 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (Object.values(KeyboardManager.MODIFIER_CODES).some(codes => codes.includes(event.code))) return;
     this.#shieldedKeys.add(event.code);
     event.stopPropagation();
-    if (runModuleBinding(event)) event.preventDefault();
+    if (!runModuleBinding(event)) return;
+    event.preventDefault();
+    holdKeyUntilRelease(event.code);
   };
 
   /**

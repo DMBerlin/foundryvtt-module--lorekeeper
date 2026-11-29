@@ -366,14 +366,37 @@ try {
     await page.evaluate(() => game.keybindings.set("lorekeeper", "toggleCodex", [{ key: "Delete" }]));
     await page.keyboard.press("Delete");
     await page.waitForSelector(CODEX, { state: "detached", timeout: 3000 }).catch(() => {});
-    const rebound = await page.evaluate(async ({ id, sel }) => {
-      const state = { exists: canvas.scene.drawings.has(id), codex: Boolean(document.querySelector(sel)) };
+    const rebound = await page.evaluate(({ id, sel }) => (
+      { exists: canvas.scene.drawings.has(id), codex: Boolean(document.querySelector(sel)) }
+    ), { id: drawingId, sel: CODEX });
+
+    // Holding a key that closed the codex keeps its auto-repeat away from core (canvas panning).
+    const startY = await page.evaluate(async id => {
+      await game.keybindings.set("lorekeeper", "toggleCodex", [{ key: "ArrowUp" }]);
+      canvas.drawings.get(id)?.control();
+      await game.modules.get("lorekeeper").api.open();
+      return canvas.stage.pivot.y;
+    }, drawingId);
+    await page.waitForSelector(`${CODEX} .lk-index-select`);
+    await page.keyboard.down("ArrowUp");
+    await page.waitForSelector(CODEX, { state: "detached", timeout: 3000 }).catch(() => {});
+    for (let i = 0; i < 3; i++) {
+      await page.waitForTimeout(60);
+      await page.keyboard.down("ArrowUp");
+    }
+    await page.keyboard.up("ArrowUp");
+    await page.waitForTimeout(500);
+    const held = await page.evaluate(async ({ id, startY }) => {
+      const state = { panned: canvas.stage.pivot.y !== startY };
       await game.keybindings.set("lorekeeper", "toggleCodex", undefined);
       await canvas.scene.drawings.get(id)?.delete();
       await game.modules.get("lorekeeper").api.open();
       return state;
-    }, { id: drawingId, sel: CODEX });
-    assert.deepEqual({ result, rebound }, { result: { exists: true, codex: true }, rebound: { exists: true, codex: false } });
+    }, { id: drawingId, startY });
+    assert.deepEqual(
+      { result, rebound, held },
+      { result: { exists: true, codex: true }, rebound: { exists: true, codex: false }, held: { panned: false } }
+    );
   });
 
   await step("a failed fullscreen render releases the workspace", async () => {
