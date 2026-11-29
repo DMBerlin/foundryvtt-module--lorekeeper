@@ -283,6 +283,7 @@ async function writeEntry(entryId, data, base) {
   const merged = normalizeEntryFlags({ ...edit, tab: current.tab }, current.tab);
   // Reveals own the revisions; omitting them lets the flag merge keep the stored values.
   delete merged.lastRevealedAt;
+  delete merged.entryRevealedAt;
   delete merged.name;
 
   return doc.update({
@@ -357,7 +358,9 @@ async function revealEntry(entryId, revealed, { silent = false } = {}) {
     "ownership.default": revealed ? OWNERSHIP().OBSERVER : OWNERSHIP().NONE
   };
   if (revealed) {
-    updateData[`flags.${MODULE_ID}.lastRevealedAt`] = nextRevision(doc.flags[MODULE_ID]?.lastRevealedAt);
+    const revision = nextRevision(doc.flags[MODULE_ID]?.lastRevealedAt);
+    updateData[`flags.${MODULE_ID}.lastRevealedAt`] = revision;
+    updateData[`flags.${MODULE_ID}.entryRevealedAt`] = revision;
   }
   await doc.update(updateData);
 
@@ -508,12 +511,17 @@ async function revealBlock(entryId, blockId, revealed, { silent = false } = {}) 
     "system.revealedAt": revision
   });
 
-  // Bump the entry even when it is hidden by default: per-user grants can still show it,
-  // and the revision is what lets those players acknowledge the new block.
-  const entryRevision = advanceRevision(revision, doc.flags[MODULE_ID]?.lastRevealedAt);
-  await doc.update({ [`flags.${MODULE_ID}.lastRevealedAt`]: entryRevision });
-  // Receivers resolve the entry with their own permissions and ignore what they cannot see.
-  if (!silent) emitRevealNotification(entryId);
+  // `lastRevealedAt` is only the entry's revision counter; unread state comes from the
+  // entry reveal plus the blocks each viewer can see. Freeze the entry reveal of older
+  // worlds, where the counter doubled as that marker, before advancing it.
+  const flags = doc.flags[MODULE_ID] ?? {};
+  const updateData = { [`flags.${MODULE_ID}.lastRevealedAt`]: advanceRevision(revision, flags.lastRevealedAt) };
+  if (flags.entryRevealedAt === undefined) {
+    updateData[`flags.${MODULE_ID}.entryRevealedAt`] = Number(flags.lastRevealedAt ?? 0) || 0;
+  }
+  await doc.update(updateData);
+  // Receivers resolve the entry and block with their own permissions and ignore what they cannot see.
+  if (!silent) emitRevealNotification(entryId, blockId);
 }
 
 /**

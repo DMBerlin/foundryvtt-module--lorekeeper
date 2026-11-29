@@ -454,7 +454,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
       const hasNews = entry.unread || entry.blocks.some(b => b.isNew);
       this.#pendingRead = !isPlayerPreview && hasNews
-        ? { entryId: entry.id, revision: entry.flags.lastRevealedAt }
+        ? { entryId: entry.id, revision: entry.revision }
         : null;
 
       const doc = game.journal.get(entry.id);

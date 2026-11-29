@@ -80,14 +80,17 @@ export function showDiscoveryToast({ entryId, tab, name }) {
 }
 
 /**
- * Tell other clients that an entry was revealed (GM only).
- * Only the entry ID travels; each client resolves name and tab from its own
- * documents so the toast never shows something the player cannot see.
+ * Tell other clients that an entry or one of its blocks was revealed (GM only).
+ * Only IDs travel; each client resolves name and tab from its own documents so
+ * the toast never shows something the player cannot see.
  * @param {string} entryId
+ * @param {string} [blockId]  The revealed block, when the reveal is block-level.
  */
-export function emitRevealNotification(entryId) {
+export function emitRevealNotification(entryId, blockId) {
   if (!game.user?.isGM || !game.socket) return;
-  game.socket.emit(SOCKET_NAME, { type: "revealed", entryId });
+  const payload = { type: "revealed", entryId };
+  if (blockId) payload.blockId = blockId;
+  game.socket.emit(SOCKET_NAME, payload);
 }
 
 /**
@@ -101,6 +104,8 @@ function onSocketMessage(msg, senderId) {
   if (!game.users.get(senderId)?.isGM) return;
   const entry = resolveEntryHandler?.(msg.entryId);
   if (!entry) return;
+  // A block revealed to someone else is no news for this viewer.
+  if (typeof msg.blockId === "string" && !entry.blocks?.some(b => b.id === msg.blockId)) return;
   const tab = TABS.includes(entry.flags?.tab) ? entry.flags.tab : TABS[0];
   showDiscoveryToast({ entryId: entry.id, tab, name: entry.effectiveName });
 }

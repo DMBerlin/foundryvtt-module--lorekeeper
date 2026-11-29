@@ -305,3 +305,23 @@ test("mergeEdit merges keyed sub-items per item and field", () => {
     { id: "x", text: "Added elsewhere", status: "active", revealed: true }
   ]);
 });
+
+test("projectEntryView derives unread from the entry reveal and the blocks the viewer sees", () => {
+  const raw = {
+    id: "e1", name: "Entry", revealed: true, visible: true,
+    flags: { tab: "characters", lastRevealedAt: 300, entryRevealedAt: 100 },
+    pages: [
+      { id: "p1", name: "Seen", revealed: true, visible: true, system: { revealedAt: 200 } },
+      { id: "p2", name: "Someone else's", revealed: true, visible: false, system: { revealedAt: 300 } }
+    ]
+  };
+  const player = projectEntryView(raw, { isGM: false, readRevision: 200 });
+  assert.equal(player.revision, 200);
+  assert.equal(player.unread, false);
+  assert.equal(projectEntryView(raw, { isGM: false, readRevision: 150 }).unread, true);
+  assert.equal(projectEntryView(raw, { isGM: true, readRevision: 200 }).unread, true);
+
+  const legacy = projectEntryView({ ...raw, flags: { tab: "characters", lastRevealedAt: 300 }, pages: [] },
+    { isGM: false, readRevision: 250 });
+  assert.equal(legacy.unread, true);
+});

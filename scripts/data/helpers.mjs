@@ -232,6 +232,8 @@ export function normalizeEntryFlags(raw = {}, fallbackTab = "journal") {
     tags: parseTagList(raw.tags ?? []),
     prepTags: parseTagList(raw.prepTags ?? []),
     lastRevealedAt: Number(raw.lastRevealedAt ?? 0) || 0,
+    // Older worlds only stored the shared counter, which then also marked the entry reveal.
+    entryRevealedAt: Number(raw.entryRevealedAt ?? raw.lastRevealedAt ?? 0) || 0,
     tabData
   };
 }
@@ -561,6 +563,13 @@ export function projectEntryView(raw, { isGM, readRevision = 0, stripSecrets = s
     blocks.map(b => ({ ...b, revealed: isGM ? b.revealed : true }))
   );
 
+  // Unread follows what this viewer can see: the entry reveal plus visible block reveals,
+  // so a block shown only to someone else does not flag the entry for everyone.
+  const revision = blocks.reduce(
+    (max, b) => ((isGM ? b.revealed : true) ? Math.max(max, b.revealedAt) : max),
+    flags.entryRevealedAt
+  );
+
   const tabData = structuredClone(flags.tabData);
   if (!isGM && Array.isArray(tabData.objectives)) {
     tabData.objectives = tabData.objectives.filter(o => o.revealed);
@@ -575,7 +584,8 @@ export function projectEntryView(raw, { isGM, readRevision = 0, stripSecrets = s
     name: String(raw.name ?? ""),
     sort: Number(raw.sort ?? 0),
     revealed: Boolean(raw.revealed),
-    unread: Boolean(isGM ? raw.revealed : raw.visible) && flags.lastRevealedAt > read,
+    revision,
+    unread: Boolean(isGM ? raw.revealed : raw.visible) && revision > read,
     flags: { ...flags, prepTags: isGM ? flags.prepTags : [], tabData },
     effectiveName: identity.name,
     effectiveSubtitle: identity.subtitle,
