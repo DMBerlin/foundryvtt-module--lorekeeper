@@ -10,6 +10,7 @@ import {
 import {
   advanceRevision,
   matchesSearch,
+  mergeReadMarker,
   mergeEdit,
   nextRevision,
   normalizeEntryFlags,
@@ -150,7 +151,7 @@ function toEntryView(doc, { isGM, asPlayer, userLastRead }) {
     visible: canView(doc, asPlayer),
     flags: doc.flags?.[MODULE_ID] ?? {},
     pages
-  }, { isGM, readRevision: Number(userLastRead?.[doc.id] ?? 0), stripSecrets: stripSecretsWithDom });
+  }, { isGM, readState: userLastRead?.[doc.id], stripSecrets: stripSecretsWithDom });
 }
 
 function viewerContext(asPlayer) {
@@ -209,20 +210,23 @@ export function getUnreadCounts({ asPlayer = false } = {}) {
 }
 
 /**
- * Mark an entry as read for the current user by storing the revision they saw.
- * Pass the revision that was actually rendered so a reveal arriving mid-render
- * stays unread. No-op when the user already saw it, so it is safe on every display.
+ * Mark an entry as read for the current user by storing what they saw: the entry
+ * revision and each displayed block's revision. Pass the marker that was actually
+ * rendered so a reveal arriving mid-render stays unread. No-op when already covered,
+ * so it is safe on every display.
  * @param {string} entryId
- * @param {number} [revision]  Rendered revision; defaults to the entry's current one.
+ * @param {import("./helpers.mjs").ReadMarker} [marker]  Rendered marker; defaults to the current view.
  * @returns {Promise<boolean>} Whether a write happened.
  */
-export async function markEntryRead(entryId, revision) {
+export async function markEntryRead(entryId, marker) {
   const doc = entryId ? game.journal.get(entryId) : null;
   if (!doc || !game.user) return false;
-  const rev = Number(revision ?? doc.flags?.[MODULE_ID]?.lastRevealedAt ?? 0) || 0;
-  const seen = Number(game.user.getFlag(MODULE_ID, READ_FLAG)?.[entryId] ?? 0);
-  if (rev <= 0 || seen >= rev) return false;
-  await game.user.update({ [`flags.${MODULE_ID}.${READ_FLAG}.${entryId}`]: rev });
+  const seen = marker ?? getEntryById(entryId)?.readMarker;
+  if (!seen) return false;
+  const stored = game.user.getFlag(MODULE_ID, READ_FLAG)?.[entryId];
+  const { marker: next, changed } = mergeReadMarker(stored, seen);
+  if (!changed || (next.entry <= 0 && !next.blocks.length)) return false;
+  await game.user.update({ [`flags.${MODULE_ID}.${READ_FLAG}.${entryId}`]: next });
   return true;
 }
 

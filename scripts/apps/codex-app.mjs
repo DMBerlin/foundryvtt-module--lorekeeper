@@ -315,7 +315,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const pending = this.#pendingRead;
     this.#pendingRead = null;
     if (!pending) return;
-    markEntryRead(pending.entryId, pending.revision)
+    markEntryRead(pending.entryId, pending.marker)
       .then(changed => {
         if (changed && this.rendered) this.render({ parts: ["header", "sidebar"] });
       })
@@ -434,7 +434,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
       const hasNews = entry.unread || entry.blocks.some(b => b.isNew);
       this.#pendingRead = !isPlayerPreview && hasNews
-        ? { entryId: entry.id, revision: entry.revision }
+        ? { entryId: entry.id, marker: entry.readMarker }
         : null;
 
       const doc = game.journal.get(entry.id);

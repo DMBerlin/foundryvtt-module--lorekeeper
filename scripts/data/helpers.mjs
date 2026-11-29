@@ -464,19 +464,51 @@ export function resolveEffectiveIdentity(entry, blocks = []) {
 }
 
 /**
- * Determine whether an entry is unread for a given user read-map.
- * The read-map stores the entry revision (`lastRevealedAt`) the user last saw,
- * so both sides of the comparison come from the same (GM) clock.
- * @param {number} lastRevealedAt
- * @param {Record<string, number>} userLastRead
- * @param {string} entryId
- * @returns {boolean}
+ * @typedef {{ entry: number, blocks: Array<[string, number]> }} ReadMarker
+ *   What a user saw of an entry: the entry reveal revision and, per block page,
+ *   the block reveal revision. Both come from the GM clock.
  */
-export function isEntryUnread(lastRevealedAt, userLastRead, entryId) {
-  const rev = Number(lastRevealedAt ?? 0);
-  if (rev <= 0) return false;
-  const readAt = Number(userLastRead?.[entryId] ?? 0);
-  return rev > readAt;
+
+/**
+ * Normalize a stored per-entry read value. Older worlds stored a single revision N,
+ * read as "entry N and every block revealed up to N".
+ * @param {ReadMarker|number|undefined} stored
+ * @returns {{ entry: number, blocks: Map<string, number>, fallback: number }}
+ */
+export function normalizeReadState(stored) {
+  if (stored && typeof stored === "object") {
+    const blocks = new Map();
+    for (const pair of Array.isArray(stored.blocks) ? stored.blocks : []) {
+      if (Array.isArray(pair) && pair[0]) blocks.set(String(pair[0]), Number(pair[1]) || 0);
+    }
+    return { entry: Number(stored.entry) || 0, blocks, fallback: 0 };
+  }
+  const legacy = Number(stored) || 0;
+  return { entry: legacy, blocks: new Map(), fallback: legacy };
+}
+
+/**
+ * Combine a stored read value with a newly seen marker, keeping the highest revision
+ * per part so reads never go backwards.
+ * @param {ReadMarker|number|undefined} stored
+ * @param {ReadMarker} seen
+ * @returns {{ marker: ReadMarker, changed: boolean }}
+ */
+export function mergeReadMarker(stored, seen) {
+  const state = normalizeReadState(stored);
+  let changed = typeof stored !== "object" || stored === null;
+  const entry = Math.max(state.entry, Number(seen?.entry) || 0);
+  if (entry !== state.entry) changed = true;
+  const blocks = new Map(state.blocks);
+  for (const [id, rev] of seen?.blocks ?? []) {
+    const value = Number(rev) || 0;
+    const prior = blocks.get(id) ?? state.fallback;
+    if (value > prior || !blocks.has(id)) {
+      blocks.set(id, Math.max(value, prior));
+      changed = true;
+    }
+  }
+  return { marker: { entry, blocks: [...blocks] }, changed };
 }
 
 /**
@@ -524,13 +556,14 @@ export function matchesSearch(entryView, query) {
  *   revealed: boolean, visible: boolean, flags: object,
  *   pages: Array<{ id: string, name: string, sort?: number, revealed: boolean, visible: boolean, system?: object }>
  * }} raw
- * @param {{ isGM: boolean, readRevision?: number, stripSecrets?: (html: string) => string }} viewer
+ * @param {{ isGM: boolean, readState?: ReadMarker|number, stripSecrets?: (html: string) => string }} viewer
+ *   `readState` is what this viewer last saw of the entry (see `normalizeReadState`).
  *   `stripSecrets` removes unrevealed secrets from player content; the client passes a DOM-based
  *   version with Foundry's own selector, the default is a dependency-free fallback for Node.
  */
-export function projectEntryView(raw, { isGM, readRevision = 0, stripSecrets = stripSecretSections }) {
+export function projectEntryView(raw, { isGM, readState, stripSecrets = stripSecretSections }) {
   const flags = normalizeEntryFlags(raw.flags ?? {}, raw.flags?.tab);
-  const read = Number(readRevision) || 0;
+  const read = normalizeReadState(readState);
 
   const blocks = sortBlocks(
     (raw.pages ?? [])
@@ -543,7 +576,7 @@ export function projectEntryView(raw, { isGM, readRevision = 0, stripSecrets = s
           name: String(p.name ?? ""),
           sort: Number(p.sort ?? 0),
           revealed: Boolean(p.revealed),
-          isNew: Boolean(isGM ? p.revealed : p.visible) && revealedAt > read,
+          isNew: Boolean(isGM ? p.revealed : p.visible) && revealedAt > (read.blocks.get(p.id) ?? read.fallback),
           inGameDate: String(sys.inGameDate ?? ""),
           revealedAt,
           content: isGM ? String(sys.content ?? "") : String(stripSecrets(String(sys.content ?? ""))),
@@ -563,12 +596,13 @@ export function projectEntryView(raw, { isGM, readRevision = 0, stripSecrets = s
     blocks.map(b => ({ ...b, revealed: isGM ? b.revealed : true }))
   );
 
-  // Unread follows what this viewer can see: the entry reveal plus visible block reveals,
-  // so a block shown only to someone else does not flag the entry for everyone.
-  const revision = blocks.reduce(
-    (max, b) => ((isGM ? b.revealed : true) ? Math.max(max, b.revealedAt) : max),
-    flags.entryRevealedAt
-  );
+  // Unread follows what this viewer can see: the entry reveal plus each visible block's
+  // reveal, tracked per block so a block shown only to someone else does not flag the
+  // entry for everyone, and an older block granted later still counts as new.
+  const seenBlocks = blocks.filter(b => (isGM ? b.revealed : true) && b.revealedAt > 0);
+  const readMarker = { entry: flags.entryRevealedAt, blocks: seenBlocks.map(b => [b.id, b.revealedAt]) };
+  const revision = seenBlocks.reduce((max, b) => Math.max(max, b.revealedAt), flags.entryRevealedAt);
+  const entryVisible = Boolean(isGM ? raw.revealed : raw.visible);
 
   const tabData = structuredClone(flags.tabData);
   if (!isGM && Array.isArray(tabData.objectives)) {
@@ -585,7 +619,8 @@ export function projectEntryView(raw, { isGM, readRevision = 0, stripSecrets = s
     sort: Number(raw.sort ?? 0),
     revealed: Boolean(raw.revealed),
     revision,
-    unread: Boolean(isGM ? raw.revealed : raw.visible) && revision > read,
+    readMarker,
+    unread: entryVisible && (flags.entryRevealedAt > read.entry || blocks.some(b => b.isNew)),
     flags: { ...flags, prepTags: isGM ? flags.prepTags : [], tabData },
     effectiveName: identity.name,
     effectiveSubtitle: identity.subtitle,

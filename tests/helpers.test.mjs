@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import {
   advanceRevision,
   groupEntriesForIndex,
-  isEntryUnread,
   matchesSearch,
   mergeEdit,
+  mergeReadMarker,
   nextRevision,
   normalizeEntryFlags,
   normalizeSubItems,
@@ -50,12 +50,16 @@ test("resolveEffectiveIdentity applies only revealed block overrides and flags l
   assert.equal(resolved.hasFutureOverrides, true);
 });
 
-test("isEntryUnread compares lastRevealedAt against user lastRead map", () => {
-  assert.equal(isEntryUnread(0, {}, "e1"), false);
-  assert.equal(isEntryUnread(1000, {}, "e1"), true);
-  assert.equal(isEntryUnread(1000, { e1: 900 }, "e1"), true);
-  assert.equal(isEntryUnread(1000, { e1: 1000 }, "e1"), false);
-  assert.equal(isEntryUnread(1000, { e1: 1200 }, "e1"), false);
+test("mergeReadMarker keeps the highest revision per part and converts legacy numbers", () => {
+  const seen = { entry: 100, blocks: [["p1", 200]] };
+  assert.deepEqual(mergeReadMarker(undefined, seen), { marker: { entry: 100, blocks: [["p1", 200]] }, changed: true });
+  assert.equal(mergeReadMarker({ entry: 100, blocks: [["p1", 200]] }, seen).changed, false);
+
+  const kept = mergeReadMarker({ entry: 150, blocks: [["p0", 50], ["p1", 300]] }, seen);
+  assert.deepEqual(kept, { marker: { entry: 150, blocks: [["p0", 50], ["p1", 300]] }, changed: false });
+
+  const legacy = mergeReadMarker(250, { entry: 100, blocks: [["p1", 200], ["p2", 300]] });
+  assert.deepEqual(legacy, { marker: { entry: 250, blocks: [["p1", 250], ["p2", 300]] }, changed: true });
 });
 
 test("sortEntries honors manual sort first and hybrid journal newest-first fallback", () => {
@@ -187,7 +191,7 @@ function rawQuest() {
 }
 
 test("projectEntryView never exposes locked blocks, hidden objectives or prep tags to players", () => {
-  const view = projectEntryView(rawQuest(), { isGM: false, readRevision: 0 });
+  const view = projectEntryView(rawQuest(), { isGM: false, readState: 0 });
   const serialized = JSON.stringify(view);
   assert.equal(serialized.includes("spoiler"), false);
   assert.equal(serialized.includes("Arquiteta"), false);
@@ -200,7 +204,7 @@ test("projectEntryView never exposes locked blocks, hidden objectives or prep ta
 });
 
 test("projectEntryView gives the GM every block and flags future overrides", () => {
-  const view = projectEntryView(rawQuest(), { isGM: true, readRevision: 0 });
+  const view = projectEntryView(rawQuest(), { isGM: true, readState: 0 });
   assert.deepEqual(view.blocks.map(b => b.id), ["p1", "p2"]);
   assert.equal(view.effectiveSubtitle, "Figura Misteriosa");
   assert.equal(view.hasFutureOverrides, true);
@@ -208,13 +212,14 @@ test("projectEntryView gives the GM every block and flags future overrides", () 
 });
 
 test("projectEntryView unread and isNew compare against the read revision", () => {
-  const unseen = projectEntryView(rawQuest(), { isGM: false, readRevision: 1500 });
+  const unseen = projectEntryView(rawQuest(), { isGM: false, readState: 1500 });
   assert.equal(unseen.unread, true);
   assert.equal(unseen.blocks[0].isNew, true);
 
-  const seen = projectEntryView(rawQuest(), { isGM: false, readRevision: 2000 });
+  const seen = projectEntryView(rawQuest(), { isGM: false, readState: unseen.readMarker });
   assert.equal(seen.unread, false);
   assert.equal(seen.blocks[0].isNew, false);
+  assert.equal(projectEntryView(rawQuest(), { isGM: false, readState: 2000 }).unread, false);
 });
 
 test("stripSecretSections removes unrevealed native secrets, keeping revealed ones and nested markup", () => {
@@ -315,13 +320,29 @@ test("projectEntryView derives unread from the entry reveal and the blocks the v
       { id: "p2", name: "Someone else's", revealed: true, visible: false, system: { revealedAt: 300 } }
     ]
   };
-  const player = projectEntryView(raw, { isGM: false, readRevision: 200 });
+  const read = { entry: 100, blocks: [["p1", 200]] };
+  const player = projectEntryView(raw, { isGM: false, readState: read });
   assert.equal(player.revision, 200);
   assert.equal(player.unread, false);
-  assert.equal(projectEntryView(raw, { isGM: false, readRevision: 150 }).unread, true);
-  assert.equal(projectEntryView(raw, { isGM: true, readRevision: 200 }).unread, true);
+  assert.deepEqual(player.readMarker, read);
+  assert.equal(projectEntryView(raw, { isGM: false, readState: { entry: 100, blocks: [["p1", 150]] } }).unread, true);
+  assert.equal(projectEntryView(raw, { isGM: true, readState: read }).unread, true);
 
   const legacy = projectEntryView({ ...raw, flags: { tab: "characters", lastRevealedAt: 300 }, pages: [] },
-    { isGM: false, readRevision: 250 });
+    { isGM: false, readState: 250 });
   assert.equal(legacy.unread, true);
+});
+
+test("projectEntryView flags an older block granted after the entry was read", () => {
+  const raw = {
+    id: "e1", name: "Entry", revealed: true, visible: true,
+    flags: { tab: "characters", entryRevealedAt: 100 },
+    pages: [
+      { id: "p1", name: "Read", sort: 1, revealed: true, visible: true, system: { revealedAt: 300 } },
+      { id: "p2", name: "Granted later", sort: 2, revealed: true, visible: true, system: { revealedAt: 200 } }
+    ]
+  };
+  const view = projectEntryView(raw, { isGM: false, readState: { entry: 100, blocks: [["p1", 300]] } });
+  assert.equal(view.unread, true);
+  assert.deepEqual(view.blocks.map(b => [b.id, b.isNew]), [["p1", false], ["p2", true]]);
 });

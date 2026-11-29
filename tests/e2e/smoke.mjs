@@ -416,10 +416,13 @@ try {
       await player.page.waitForSelector(`${CODEX} article.lk-block`);
       await player.page.evaluate(async () => {
         window.lkRepo = await import("/modules/lorekeeper/scripts/data/repository.mjs");
+        window.lkHelpers = await import("/modules/lorekeeper/scripts/data/helpers.mjs");
       });
       await player.page.waitForFunction(t => {
-        const { revision, unread } = window.lkRepo.getEntryById(t.id);
-        return revision > 0 && !unread && game.user.getFlag("lorekeeper", "readRevisions")?.[t.id] === revision;
+        const { revision, unread, readMarker } = window.lkRepo.getEntryById(t.id);
+        const stored = game.user.getFlag("lorekeeper", "readRevisions")?.[t.id];
+        return revision > 0 && !unread && typeof stored === "object"
+          && !window.lkHelpers.mergeReadMarker(stored, readMarker).changed;
       }, target, { timeout: 5000 });
       const view = await player.page.evaluate(t => {
         const el = document.querySelector("#lorekeeper-codex");
@@ -433,6 +436,10 @@ try {
     });
 
     await step("a block revealed only to another player neither notifies nor marks unread", async () => {
+      const readBefore = await player.page.evaluate(async t => {
+        await foundry.applications.instances.get("lorekeeper-codex")?.close({ animate: false });
+        return JSON.stringify(game.user.getFlag("lorekeeper", "readRevisions")?.[t.id] ?? null);
+      }, target);
       const granted = await page.evaluate(async ({ t, player }) => {
         const other = game.users.find(u => !u.isGM && u.name !== player);
         if (!other) return false;
@@ -447,13 +454,21 @@ try {
         emitRevealNotification(t.id, block.id);
         return true;
       }, { t: target, player: PLAYER });
-      if (!granted) return skip("no second player to receive the grant");
+      if (!granted) {
+        await player.page.evaluate(t => game.modules.get("lorekeeper").api.openEntry(t.tab, t.id), target);
+        return skip("no second player to receive the grant");
+      }
       await player.page.waitForTimeout(1500);
-      const state = await player.page.evaluate(t => ({
-        toast: Boolean(document.querySelector(".lorekeeper-toast")),
-        unread: window.lkRepo.getEntryById(t.id).unread
-      }), target);
-      assert.deepEqual(state, { toast: false, unread: false });
+      const state = await player.page.evaluate(async t => {
+        const result = {
+          toast: Boolean(document.querySelector(".lorekeeper-toast")),
+          unread: window.lkRepo.getEntryById(t.id).unread,
+          read: JSON.stringify(game.user.getFlag("lorekeeper", "readRevisions")?.[t.id] ?? null)
+        };
+        await game.modules.get("lorekeeper").api.openEntry(t.tab, t.id);
+        return result;
+      }, target);
+      assert.deepEqual(state, { toast: false, unread: false, read: readBefore });
     });
 
     await step("GM reveal notifies the player and re-renders the codex", async () => {
