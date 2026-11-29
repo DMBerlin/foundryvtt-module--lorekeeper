@@ -535,15 +535,26 @@ try {
       assert.equal(kept, true);
     });
 
-    await step("a native ownership grant notifies the player and marks the block new", async () => {
+    // Grants go through Foundry's own ownership dialog, which saves with `noHook`.
+    const grantInDialog = (blockId, userName) => page.evaluate(async ({ t, blockId, userName }) => {
+      const block = game.journal.get(t.id).pages.get(blockId);
+      const user = game.users.getName(userName);
+      const app = new foundry.applications.apps.DocumentOwnershipConfig({ document: block });
+      await app.render({ force: true });
+      app.form.querySelector(`select[name='${user.id}']`).value = String(CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER);
+      await app.submit();
+      await app.close({ animate: false });
+      return block.testUserPermission(user, "OBSERVER");
+    }, { t: target, blockId, userName });
+
+    let grantedBlock;
+    await step("a grant in the ownership dialog notifies the player and marks the block new", async () => {
       await player.page.evaluate(() => foundry.applications.instances.get("lorekeeper-codex")?.close({ animate: false }));
-      const blockId = await page.evaluate(async ({ t, player }) => {
+      grantedBlock = await page.evaluate(async t => {
         const repo = await import("/modules/lorekeeper/scripts/data/repository.mjs");
-        const user = game.users.getName(player);
-        const block = await repo.createBlock(t.id, { name: "Granted natively" });
-        await block.update({ [`ownership.${user.id}`]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER });
-        return block.id;
-      }, { t: target, player: PLAYER });
+        return (await repo.createBlock(t.id, { name: "Granted natively" })).id;
+      }, target);
+      assert.equal(await grantInDialog(grantedBlock, PLAYER), true);
       await player.page.waitForSelector(".lorekeeper-toast", { timeout: 5000 });
       const state = await player.page.evaluate(async ({ t, blockId }) => {
         const view = window.lkRepo.getEntryById(t.id);
@@ -551,8 +562,33 @@ try {
         document.querySelectorAll(".lorekeeper-toast").forEach(el => el.remove());
         await game.modules.get("lorekeeper").api.openEntry(t.tab, t.id);
         return result;
-      }, { t: target, blockId });
+      }, { t: target, blockId: grantedBlock });
       assert.deepEqual(state, { unread: true, isNew: true });
+    });
+
+    await step("granting the block to another player leaves an existing reader alone", async () => {
+      await player.page.waitForFunction(t => !window.lkRepo.getEntryById(t.id).unread, target, { timeout: 5000 });
+      await player.page.evaluate(() => foundry.applications.instances.get("lorekeeper-codex")?.close({ animate: false }));
+      const other = await page.evaluate(player => game.users.find(u => !u.isGM && u.name !== player).name, PLAYER);
+      assert.equal(await grantInDialog(grantedBlock, other), true);
+      const grants = await page.evaluate(async ({ t, blockId, other }) => {
+        const block = game.journal.get(t.id).pages.get(blockId);
+        const id = game.users.getName(other).id;
+        for (let i = 0; i < 50 && !block.flags.lorekeeper?.grants?.[id]; i++) await new Promise(r => setTimeout(r, 100));
+        return Boolean(block.flags.lorekeeper?.grants?.[id]);
+      }, { t: target, blockId: grantedBlock, other });
+      assert.equal(grants, true);
+      await player.page.waitForTimeout(1000);
+      const state = await player.page.evaluate(({ t, blockId }) => {
+        const view = window.lkRepo.getEntryById(t.id);
+        return {
+          toast: Boolean(document.querySelector(".lorekeeper-toast")),
+          unread: view.unread,
+          isNew: view.blocks.find(b => b.id === blockId)?.isNew
+        };
+      }, { t: target, blockId: grantedBlock });
+      assert.deepEqual(state, { toast: false, unread: false, isNew: false });
+      await player.page.evaluate(t => game.modules.get("lorekeeper").api.openEntry(t.tab, t.id), target);
     });
 
     await step("GM reveal notifies the player and re-renders the codex", async () => {

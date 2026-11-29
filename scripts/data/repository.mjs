@@ -139,7 +139,8 @@ function toEntryView(doc, { isGM, asPlayer, userLastRead }) {
       sort: p.sort,
       revealed: isRevealedOwnership(p),
       visible: canView(p, asPlayer),
-      system: p.system
+      system: p.system,
+      grants: p.flags?.[MODULE_ID]?.grants
     }));
 
   return projectEntryView({
@@ -150,8 +151,9 @@ function toEntryView(doc, { isGM, asPlayer, userLastRead }) {
     revealed: isRevealedOwnership(doc),
     visible: canView(doc, asPlayer),
     flags: doc.flags?.[MODULE_ID] ?? {},
+    grants: doc.flags?.[MODULE_ID]?.grants,
     pages
-  }, { isGM, readState: userLastRead?.[doc.id], stripSecrets: stripSecretsWithDom });
+  }, { isGM, userId: game.user?.id, readState: userLastRead?.[doc.id], stripSecrets: stripSecretsWithDom });
 }
 
 function viewerContext(asPlayer) {
@@ -532,41 +534,70 @@ async function revealBlock(entryId, blockId, revealed, { silent = false } = {}) 
   if (!silent) emitRevealNotification(entryId, blockId);
 }
 
-/** Non-GM users who can currently see a codex entry or block. */
+/** Non-GM users who can currently see a codex document. */
 function playerViewers(doc) {
   return game.users.filter(u => !u.isGM && doc.testUserPermission(u, "OBSERVER")).map(u => u.id);
 }
 
-const viewersBeforeUpdate = new Map();
-
-/**
- * Remember who could see a codex document before a GM ownership change made on this
- * client that does not come with a revision (i.e. from Foundry's own ownership dialog),
- * so `stampNativeGrant` can tell whether someone gained access.
- * @param {JournalEntry|JournalEntryPage} doc
- * @param {object} changes
- */
-export function trackNativeGrant(doc, changes) {
-  if (!game.user?.isGM || !foundry.utils.hasProperty(changes, "ownership")) return;
-  const isEntry = doc.documentName === "JournalEntry";
-  if (isEntry ? !isCodexJournal(doc) : doc.type !== BLOCK_PAGE_TYPE) return;
-  const revisionKey = isEntry ? `flags.${MODULE_ID}.entryRevealedAt` : "system.revealedAt";
-  if (foundry.utils.hasProperty(changes, revisionKey)) return;
-  viewersBeforeUpdate.set(doc.uuid, playerViewers(doc));
+/** Whether a document is a codex entry or block. */
+function isCodexDocument(doc) {
+  return doc?.documentName === "JournalEntry" ? isCodexJournal(doc) : doc?.type === BLOCK_PAGE_TYPE;
 }
 
 /**
- * Give a native ownership grant the same revision a Lorekeeper reveal would, so users who
- * just gained access to an entry or block see it as new and get the toast.
+ * Who could see each codex document after its last change, kept by GM clients. Foundry's
+ * ownership dialog saves with `noHook`, which skips `preUpdate` hooks, so the state
+ * before an update has to be remembered from earlier.
+ * @type {Map<string, string[]>}
+ */
+const knownViewers = new Map();
+
+/** Remember the current player viewers of every codex document (GM clients only). */
+export function rememberAllViewers() {
+  knownViewers.clear();
+  if (!game.user?.isGM) return;
+  for (const entry of game.journal) {
+    if (!isCodexJournal(entry)) continue;
+    knownViewers.set(entry.uuid, playerViewers(entry));
+    for (const page of entry.pages) {
+      if (page.type === BLOCK_PAGE_TYPE) knownViewers.set(page.uuid, playerViewers(page));
+    }
+  }
+}
+
+/**
+ * Track a created or updated codex document and return who gained access since the
+ * last change. Call it for every change, on every GM client, so the snapshot stays current.
  * @param {JournalEntry|JournalEntryPage} doc
+ * @returns {string[]} User IDs that can now see the document and could not before.
+ */
+export function noteViewers(doc) {
+  if (!game.user?.isGM || !isCodexDocument(doc)) return [];
+  const before = knownViewers.get(doc.uuid);
+  const now = playerViewers(doc);
+  knownViewers.set(doc.uuid, now);
+  return before ? now.filter(id => !before.includes(id)) : [];
+}
+
+/** @param {JournalEntry|JournalEntryPage} doc */
+export function forgetViewers(doc) {
+  knownViewers.delete(doc.uuid);
+}
+
+/**
+ * Give a native ownership grant (Foundry's ownership dialog, or any ownership update
+ * without a Lorekeeper reveal revision) a revision for the users who just gained access,
+ * so the entry or block is new and announced for them only, not for existing readers.
+ * @param {JournalEntry|JournalEntryPage} doc
+ * @param {object} changes   The update diff.
+ * @param {string[]} userIds  Users who gained access with this update (see `noteViewers`).
  * @param {{ silent?: boolean }} [opts]
  */
-export async function stampNativeGrant(doc, { silent = false } = {}) {
-  const before = viewersBeforeUpdate.get(doc.uuid);
-  if (!before) return;
-  viewersBeforeUpdate.delete(doc.uuid);
-  if (!playerViewers(doc).some(id => !before.includes(id))) return;
+export async function stampNativeGrant(doc, changes, userIds, { silent = false } = {}) {
+  if (!game.user?.isGM || !userIds.length || !foundry.utils.hasProperty(changes, "ownership")) return;
   const isEntry = doc.documentName === "JournalEntry";
+  const revisionKey = isEntry ? `flags.${MODULE_ID}.entryRevealedAt` : "system.revealedAt";
+  if (foundry.utils.hasProperty(changes, revisionKey)) return;
   const entryId = isEntry ? doc.id : doc.parent?.id;
   if (!entryId) return;
   await withEntryLock(entryId, async () => {
@@ -574,18 +605,16 @@ export async function stampNativeGrant(doc, { silent = false } = {}) {
     if (!entry) return;
     const flags = entry.flags[MODULE_ID] ?? {};
     const revision = nextRevision(flags.lastRevealedAt);
+    const grants = Object.fromEntries(userIds.map(id => [`flags.${MODULE_ID}.grants.${id}`, revision]));
     const updateData = { [`flags.${MODULE_ID}.lastRevealedAt`]: revision };
-    if (isEntry) {
-      updateData[`flags.${MODULE_ID}.entryRevealedAt`] = revision;
-    } else {
-      await doc.update({ "system.revealedAt": revision });
-      if (flags.entryRevealedAt === undefined) {
-        updateData[`flags.${MODULE_ID}.entryRevealedAt`] = Number(flags.lastRevealedAt ?? 0) || 0;
-      }
+    if (flags.entryRevealedAt === undefined) {
+      updateData[`flags.${MODULE_ID}.entryRevealedAt`] = Number(flags.lastRevealedAt ?? 0) || 0;
     }
+    if (isEntry) Object.assign(updateData, grants);
+    else await doc.update(grants);
     await entry.update(updateData);
   });
-  if (!silent) emitRevealNotification(entryId, isEntry ? undefined : doc.id);
+  if (!silent) emitRevealNotification(entryId, isEntry ? undefined : doc.id, userIds);
 }
 
 /**

@@ -346,3 +346,25 @@ test("projectEntryView flags an older block granted after the entry was read", (
   assert.equal(view.unread, true);
   assert.deepEqual(view.blocks.map(b => [b.id, b.isNew]), [["p1", false], ["p2", true]]);
 });
+
+test("projectEntryView shows a per-user grant as new only to the granted user", () => {
+  const raw = {
+    id: "e1", name: "Entry", revealed: true, visible: true,
+    flags: { tab: "characters", entryRevealedAt: 100 },
+    grants: { b: 500 },
+    pages: [
+      { id: "p1", name: "Shared", sort: 1, revealed: false, visible: true, system: { revealedAt: 200 }, grants: { b: 400 } }
+    ]
+  };
+  const readState = { entry: 100, blocks: [["p1", 200]] };
+  const reader = projectEntryView(raw, { isGM: false, userId: "a", readState });
+  assert.equal(reader.unread, false);
+  assert.equal(reader.blocks[0].isNew, false);
+
+  const granted = projectEntryView(raw, { isGM: false, userId: "b", readState });
+  assert.equal(granted.unread, true);
+  assert.equal(granted.blocks[0].isNew, true);
+  assert.deepEqual(granted.readMarker, { entry: 500, blocks: [["p1", 400]] });
+  const read = projectEntryView(raw, { isGM: false, userId: "b", readState: granted.readMarker });
+  assert.equal(read.unread, false);
+});

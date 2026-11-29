@@ -13,8 +13,10 @@ import {
   getRootFolderId,
   getUnreadCounts,
   isCodexJournal,
-  stampNativeGrant,
-  trackNativeGrant
+  forgetViewers,
+  noteViewers,
+  rememberAllViewers,
+  stampNativeGrant
 } from "./data/repository.mjs";
 import { localize, syncWorldLanguage } from "./i18n.mjs";
 import { themeRegistry } from "./themes/registry.mjs";
@@ -248,15 +250,19 @@ for (const hookName of ["createJournalEntry", "updateJournalEntry", "deleteJourn
   });
 }
 
-// Native ownership grants (Foundry's ownership dialog) get a reveal revision like Lorekeeper reveals.
+// Native ownership grants (Foundry's ownership dialog) get a reveal revision for the users
+// who gained access. Every GM client follows who can see what; the GM who made the change stamps it.
 for (const documentName of ["JournalEntry", "JournalEntryPage"]) {
-  Hooks.on(`preUpdate${documentName}`, (doc, changes) => trackNativeGrant(doc, changes));
-  Hooks.on(`update${documentName}`, (doc, _changes, _options, userId) => {
+  Hooks.on(`create${documentName}`, doc => noteViewers(doc));
+  Hooks.on(`delete${documentName}`, doc => forgetViewers(doc));
+  Hooks.on(`update${documentName}`, (doc, changes, _options, userId) => {
+    const granted = noteViewers(doc);
     if (userId !== game.user?.id) return;
-    stampNativeGrant(doc, { silent: appInstance?.silentMode })
+    stampNativeGrant(doc, changes, granted, { silent: appInstance?.silentMode })
       .catch(err => console.error(`${MODULE_ID} | Failed to stamp ownership grant`, err));
   });
 }
+for (const hookName of ["createUser", "updateUser", "deleteUser"]) Hooks.on(hookName, () => rememberAllViewers());
 
 for (const hookName of ["createJournalEntryPage", "updateJournalEntryPage", "deleteJournalEntryPage"]) {
   Hooks.on(hookName, page => {
@@ -276,6 +282,7 @@ Hooks.once("ready", async () => {
     resolveEntry: entryId => getEntryById(entryId)
   });
   await syncWorldLanguage();
+  rememberAllViewers();
   await dropLegacyReadState().catch(err => console.error(`${MODULE_ID} | Failed to drop legacy read state`, err));
   updateControlBadge();
   console.log(`${MODULE_ID} | Lorekeeper v${game.modules.get(MODULE_ID)?.version ?? "?"} ready.`);

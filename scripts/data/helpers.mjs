@@ -470,6 +470,20 @@ export function resolveEffectiveIdentity(entry, blocks = []) {
  */
 
 /**
+ * The reveal revision a viewer sees: the shared reveal, or a later grant made only to them
+ * (Foundry's ownership dialog), so a grant does not show as new to existing readers.
+ * @param {unknown} shared              Shared reveal revision.
+ * @param {Record<string, number>|undefined} grants  Grant revision per user ID.
+ * @param {string} [userId]
+ * @returns {number}
+ */
+export function viewerRevision(shared, grants, userId) {
+  const base = Number(shared ?? 0) || 0;
+  if (!userId || !grants || typeof grants !== "object") return base;
+  return Math.max(base, Number(grants[userId]) || 0);
+}
+
+/**
  * Normalize a stored per-entry read value. Older worlds stored a single revision N,
  * read as "entry N and every block revealed up to N".
  * @param {ReadMarker|number|undefined} stored
@@ -554,15 +568,22 @@ export function matchesSearch(entryView, query) {
  * @param {{
  *   id: string, uuid?: string, name: string, sort?: number,
  *   revealed: boolean, visible: boolean, flags: object,
- *   pages: Array<{ id: string, name: string, sort?: number, revealed: boolean, visible: boolean, system?: object }>
+ *   grants?: Record<string, number>,
+ *   pages: Array<{
+ *     id: string, name: string, sort?: number, revealed: boolean, visible: boolean,
+ *     system?: object, grants?: Record<string, number>
+ *   }>
  * }} raw
- * @param {{ isGM: boolean, readState?: ReadMarker|number, stripSecrets?: (html: string) => string }} viewer
- *   `readState` is what this viewer last saw of the entry (see `normalizeReadState`).
+ *   `grants` maps user IDs to the revision at which a native ownership grant reached them.
+ * @param {{ isGM: boolean, userId?: string, readState?: ReadMarker|number, stripSecrets?: (html: string) => string }} viewer
+ *   `readState` is what this viewer last saw of the entry (see `normalizeReadState`); `userId`
+ *   picks this viewer's grants.
  *   `stripSecrets` removes unrevealed secrets from player content; the client passes a DOM-based
  *   version with Foundry's own selector, the default is a dependency-free fallback for Node.
  */
-export function projectEntryView(raw, { isGM, readState, stripSecrets = stripSecretSections }) {
+export function projectEntryView(raw, { isGM, userId, readState, stripSecrets = stripSecretSections }) {
   const flags = normalizeEntryFlags(raw.flags ?? {}, raw.flags?.tab);
+  const entryRevealedAt = viewerRevision(flags.entryRevealedAt, raw.grants, userId);
   const read = normalizeReadState(readState);
 
   const blocks = sortBlocks(
@@ -570,7 +591,7 @@ export function projectEntryView(raw, { isGM, readState, stripSecrets = stripSec
       .filter(p => isGM || p.visible)
       .map(p => {
         const sys = p.system ?? {};
-        const revealedAt = Number(sys.revealedAt ?? 0) || 0;
+        const revealedAt = viewerRevision(sys.revealedAt, p.grants, userId);
         return {
           id: p.id,
           name: String(p.name ?? ""),
@@ -600,8 +621,8 @@ export function projectEntryView(raw, { isGM, readState, stripSecrets = stripSec
   // reveal, tracked per block so a block shown only to someone else does not flag the
   // entry for everyone, and an older block granted later still counts as new.
   const seenBlocks = blocks.filter(b => (isGM ? b.revealed : true) && b.revealedAt > 0);
-  const readMarker = { entry: flags.entryRevealedAt, blocks: seenBlocks.map(b => [b.id, b.revealedAt]) };
-  const revision = seenBlocks.reduce((max, b) => Math.max(max, b.revealedAt), flags.entryRevealedAt);
+  const readMarker = { entry: entryRevealedAt, blocks: seenBlocks.map(b => [b.id, b.revealedAt]) };
+  const revision = seenBlocks.reduce((max, b) => Math.max(max, b.revealedAt), entryRevealedAt);
   const entryVisible = Boolean(isGM ? raw.revealed : raw.visible);
 
   const tabData = structuredClone(flags.tabData);
@@ -620,7 +641,7 @@ export function projectEntryView(raw, { isGM, readState, stripSecrets = stripSec
     revealed: Boolean(raw.revealed),
     revision,
     readMarker,
-    unread: entryVisible && (flags.entryRevealedAt > read.entry || blocks.some(b => b.isNew)),
+    unread: entryVisible && (entryRevealedAt > read.entry || blocks.some(b => b.isNew)),
     flags: { ...flags, prepTags: isGM ? flags.prepTags : [], tabData },
     effectiveName: identity.name,
     effectiveSubtitle: identity.subtitle,

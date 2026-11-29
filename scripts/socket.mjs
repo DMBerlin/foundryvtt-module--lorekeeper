@@ -85,11 +85,13 @@ export function showDiscoveryToast({ entryId, tab, name }) {
  * the toast never shows something the player cannot see.
  * @param {string} entryId
  * @param {string} [blockId]  The revealed block, when the reveal is block-level.
+ * @param {string[]} [userIds]  Only these users are notified, when the reveal is a grant to them.
  */
-export function emitRevealNotification(entryId, blockId) {
+export function emitRevealNotification(entryId, blockId, userIds) {
   if (!game.user?.isGM || !game.socket) return;
   const payload = { type: "revealed", entryId };
   if (blockId) payload.blockId = blockId;
+  if (Array.isArray(userIds)) payload.userIds = userIds;
   game.socket.emit(SOCKET_NAME, payload);
 }
 
@@ -102,6 +104,7 @@ export function emitRevealNotification(entryId, blockId) {
 function onSocketMessage(msg, senderId) {
   if (!msg || msg.type !== "revealed" || typeof msg.entryId !== "string") return;
   if (!game.users.get(senderId)?.isGM) return;
+  if (Array.isArray(msg.userIds) && !msg.userIds.includes(game.user?.id)) return;
   const entry = resolveEntryHandler?.(msg.entryId);
   if (!entry) return;
   // A block revealed to someone else is no news for this viewer.
