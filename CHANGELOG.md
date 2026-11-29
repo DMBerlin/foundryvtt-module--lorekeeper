@@ -53,10 +53,10 @@ Não edite as seções de versão à mão.
 - Salvar um editor aberto há tempo grava só os campos alterados nele, preservando revelações, segredos e objetivos mudados enquanto isso; reordenar blocos e entradas também entra na fila de escrita.
 - Ao trocar de overlay para tela cheia o foco vai para o Codex, e ao fechar só volta ao elemento anterior se o foco não tiver ido para outro lugar.
 - O 'não lido' passa a ser guardado por bloco: um bloco antigo liberado depois para o jogador aparece como novo, e a leitura nunca regride.
-- Salvar o editor de bloco sem editar o texto (mesmo após mover o cursor, abrir o modo código-fonte ou com entidades HTML escapadas) não sobrescreve mais um segredo revelado enquanto isso.
-- Na tela cheia, só ESC e digitação em campos chegam ao núcleo; os atalhos do Lorekeeper são executados pela própria proteção, então uma tecla compartilhada com o núcleo (ex.: Delete) nunca age no canvas.
+- Salvar o editor de bloco sem editar o texto (mesmo após mover o cursor ou abrir e fechar o modo código-fonte) não sobrescreve mais um segredo revelado enquanto isso, e qualquer edição real do texto é sempre salva.
+- Na tela cheia, só ESC e digitação em campos chegam ao núcleo; os atalhos do Lorekeeper são executados pela própria proteção, então uma tecla compartilhada com o núcleo (ex.: Delete) nunca age no canvas, nem quando mantida pressionada após fechar o Codex.
 - Em telas estreitas o Codex recolhe a coluna de arte e, abaixo de 720px, empilha o índice sobre o texto.
-- Conceder acesso pela janela de permissões nativa do Foundry conta como revelação: a entrada/bloco ganha revisão nova, aparece como novo e notifica o jogador.
+- Conceder acesso pela janela de permissões nativa do Foundry conta como revelação só para quem ganhou acesso: a entrada/bloco aparece como novo e notifica esses jogadores, sem marcar de novo para quem já tinha lido.
 - Marcações de leitura simultâneas da mesma entrada entram em fila e não apagam mais blocos já vistos.
 
 ### Security
