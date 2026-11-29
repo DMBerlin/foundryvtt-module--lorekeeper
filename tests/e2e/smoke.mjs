@@ -308,8 +308,18 @@ try {
     if (!drawingId) return skip("canvas is not ready");
     await page.waitForSelector(`${CODEX} .lk-index-select`);
     for (const key of ["Delete", "Backspace"]) await page.keyboard.press(key);
+    await page.evaluate(async () => {
+      const dialog = new foundry.applications.api.DialogV2({
+        id: "lk-shield-probe", window: { title: "Probe" },
+        content: '<p><a href="#" id="lk-shield-link">link</a></p>', buttons: [{ action: "ok", label: "OK" }]
+      });
+      await dialog.render({ force: true });
+      document.getElementById("lk-shield-link").focus();
+    });
+    await page.keyboard.press("Delete");
     await page.waitForTimeout(400);
     const result = await page.evaluate(async ({ id, sel }) => {
+      await foundry.applications.instances.get("lk-shield-probe")?.close({ animate: false });
       const state = { exists: canvas.scene.drawings.has(id), codex: Boolean(document.querySelector(sel)) };
       await canvas.scene.drawings.get(id)?.delete();
       return state;

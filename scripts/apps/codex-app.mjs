@@ -24,6 +24,7 @@ import {
 import { LorekeeperEntryEditor } from "./entry-editor.mjs";
 import { LorekeeperBlockEditor } from "./block-editor.mjs";
 import { format, hasKey, localize } from "../i18n.mjs";
+import { dispatchesModuleBinding } from "../keyboard.mjs";
 import { applyTheme } from "../themes/registry.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -34,9 +35,6 @@ const COVERED_REGIONS = ["interface", "hud", "board", "camera-views", "pause"];
 /** `data-*` keys that, with `data-action`, identify a control across re-renders. */
 const FOCUS_KEYS = [["blockId", "block-id"], ["itemId", "item-id"], ["entryId", "entry-id"], ["tab", "tab"]];
 
-/** Module keybindings that must still reach the KeyboardManager while the workspace is shielded. */
-const CODEX_KEYBINDINGS = ["toggleCodex", "closeCodex"];
-
 const ALL_PARTS = ["header", "sidebar", "detail"];
 const REFRESH_DEBOUNCE_MS = 50;
 
@@ -46,22 +44,6 @@ const REFRESH_DEBOUNCE_MS = 50;
  * @param {JournalEntryPage|null} page
  * @param {boolean} showSecrets
  */
-/**
- * Whether a keydown matches one of the codex keybindings, mirroring core matching
- * (physical code, or the logical key in universal mode) with exact modifiers.
- * @param {KeyboardEvent} event
- */
-function matchesCodexBinding(event) {
-  const { KeyboardManager } = foundry.helpers.interaction;
-  const context = KeyboardManager.getKeyboardEventContext(event);
-  const keys = new Set([context.key]);
-  const logical = String(context.logicalKey ?? "");
-  if (logical.length === 1) keys.add(/\d/.test(logical) ? `Digit${logical}` : `Key${logical.toUpperCase()}`);
-  const modifiers = [...context.modifiers].sort().join("+");
-  return CODEX_KEYBINDINGS.some(action => (game.keybindings.get(MODULE_ID, action) ?? []).some(binding =>
-    keys.has(binding.key) && [...(binding.modifiers ?? [])].sort().join("+") === modifiers));
-}
-
 function enrichHtml(html, page, showSecrets) {
   return foundry.applications.ux.TextEditor.implementation.enrichHTML(String(html ?? ""), {
     relativeTo: page ?? undefined,
@@ -239,7 +221,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
    * Core's KeyboardManager listens on `window`, and buttons outside a form do not count as
    * focused inputs, so canvas shortcuts (Delete, undo, arrows...) would act on hidden
    * placeables. Stopping propagation at `document` keeps native key behavior (Tab, Enter)
-   * while letting ESC, typing, other windows and the codex keybindings through.
+   * and element-level handlers of any window, while only ESC, typing in fields and the
+   * Lorekeeper keybindings reach core. Fullscreen is modal over the workspace.
    * @param {KeyboardEvent} event
    */
   #onShieldedKey = event => {
@@ -250,10 +233,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (event.key === "Escape" || event.isComposing || game.keyboard?.hasFocus) return;
     const { KeyboardManager } = foundry.helpers.interaction;
     if (Object.values(KeyboardManager.MODIFIER_CODES).some(codes => codes.includes(event.code))) return;
-    const target = event.target;
-    const inOtherWindow = target instanceof Element && !this.element?.contains(target)
-      && Boolean(target.closest(".application, .app"));
-    if (inOtherWindow || matchesCodexBinding(event)) return;
+    if (dispatchesModuleBinding(event)) return;
     this.#shieldedKeys.add(event.code);
     event.stopPropagation();
   };
