@@ -10,6 +10,10 @@ Não edite as seções de versão à mão.
 
 ## Unreleased
 
+### Fixed
+
+- Workflow de release: o job de publicação informa o repositório ao gh (GH_REPO), que falhava sem checkout e impediu a publicação da v0.2.0.
+
 ## v0.2.0 - 2026-11-29
 
 **Compatibilidade:** Foundry VTT (mínimo 14, verificado 14.370)
