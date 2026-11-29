@@ -1140,6 +1140,49 @@
   }
 }
 
+/* Narrow viewports: drop the art track (the art moves above the text) and, below that,
+   stack the index over the reading column. Still one layout for every tab. */
+@media (max-width: 1100px) {
+  #lorekeeper-codex.lorekeeper-app {
+    grid-template-columns: minmax(1rem, 1fr) minmax(170px, 215px) minmax(0, 680px) minmax(1rem, 1fr);
+    grid-template-areas:
+      "header header header header"
+      ". sidebar detail .";
+    column-gap: 1.5rem;
+  }
+
+  #lorekeeper-codex.lorekeeper-app::after { grid-column: 2 / 4; }
+
+  .lk-detail-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .lk-art-pillar {
+    order: -1;
+    padding-top: 1rem;
+  }
+
+  .lk-art-column-backdrop { display: none; }
+
+  .lk-art-figure img { max-height: 22vh; }
+}
+
+@media (max-width: 720px) {
+  #lorekeeper-codex.lorekeeper-app {
+    grid-template-rows: auto minmax(0, 28vh) minmax(0, 1fr);
+    grid-template-columns: 1rem minmax(0, 1fr) 1rem;
+    grid-template-areas:
+      "header header header"
+      ". sidebar ."
+      ". detail .";
+  }
+
+  #lorekeeper-codex.lorekeeper-app::after { grid-column: 2 / 3; }
+
+  .lk-sidebar { padding-top: 0.75rem; }
+}
+
 /* Native journal sheet for lorekeeper.block pages */
 .lorekeeper-block-page .lk-block-page-date {
   font-style: italic;
