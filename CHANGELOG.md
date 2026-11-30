@@ -10,6 +10,10 @@ Não edite as seções de versão à mão.
 
 ## Unreleased
 
+## v0.5.0 - 2026-11-30
+
+**Compatibilidade:** Foundry VTT (mínimo 14, verificado 14.370)
+
 ### Added
 
 - Som breve de virar página ao abrir o Lorekeeper, no volume de Interface do Foundry, com a configuração por cliente Som de Abertura; o sino de descoberta tem prioridade e os dois nunca tocam juntos.
