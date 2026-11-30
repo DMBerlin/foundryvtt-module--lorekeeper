@@ -14,7 +14,7 @@ Não edite as seções de versão à mão.
 
 - Som breve de virar página ao abrir o Lorekeeper, no volume de Interface do Foundry, com a configuração por cliente Som de Abertura; o sino de descoberta tem prioridade e os dois nunca tocam juntos.
 - Transição breve de surgimento (fade-in deslizando para cima) no índice e no conteúdo ao trocar de aba; o cabeçalho permanece estático e a animação respeita a preferência de movimento reduzido.
-- Transição de abertura do Lorekeeper: o codex surge em fade-in enquanto índice e conteúdo sobem, terminando junto com o som de virar página (também sem som; respeita movimento reduzido).
+- Transição de abertura do Lorekeeper: o codex surge em fade-in enquanto índice e conteúdo sobem, no mesmo tempo da troca de aba (também sem som; respeita movimento reduzido).
 
 ### Fixed
 

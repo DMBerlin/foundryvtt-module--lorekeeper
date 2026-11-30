@@ -1281,7 +1281,7 @@
   }
 }
 
-/* Opening (Trunk 7.3): the whole codex fades in while its body rises, as long as the page turn.
+/* Opening (Trunk 7.3): the whole codex fades in while its body rises, timed like a tab switch.
    The body only moves, so the root's fade is the single opacity change. */
 @keyframes lk-codex-open {
   from {
@@ -1296,11 +1296,11 @@
 }
 
 .lorekeeper-app.lk-codex-open {
-  animation: lk-codex-open var(--lk-codex-open-duration) ease-out backwards;
+  animation: lk-codex-open var(--lk-page-enter-duration) ease-out backwards;
 }
 
 .lorekeeper-app .lk-codex-rise {
-  animation: lk-codex-rise var(--lk-codex-open-duration) ease-out backwards;
+  animation: lk-codex-rise var(--lk-page-enter-duration) ease-out backwards;
 }
 
 .lorekeeper-app .lk-page-enter {

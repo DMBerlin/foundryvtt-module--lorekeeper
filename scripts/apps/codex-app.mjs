@@ -213,18 +213,15 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
-    // Opening the codex is never a tab switch; it has its own entrance, timed with the sound.
+    // Opening the codex is never a tab switch; it has its own entrance (Trunk 7.3).
     this.#tabEntrance = null;
-    const opening = this.#playOpeningEntrance();
+    this.#playOpeningEntrance();
     const stamp = options.lkOpenStamp;
     if (stamp) {
-      const cue = () => playOpenSound({
+      playOpenSound({
         isCurrent: () => stamp.generation === this.#closeGeneration,
         chimeAtRequest: stamp.chime
       });
-      // Start the sound on the first frame that shows the codex, so sound and motion end together.
-      if (opening) opening.ready.then(cue, cue);
-      else cue();
     }
     const active = document.activeElement;
     this.#opener = active && active !== document.body ? active : null;
@@ -434,9 +431,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /**
-   * Fade the whole codex in and raise its body, for as long as the page-turn sound (Trunk 7.3).
+   * Fade the whole codex in and raise its body, with the tab entrance's timing (Trunk 7.3).
    * The app root is never replaced by renders, so only the body parts can need a resume.
-   * @returns {Animation|null}  The root fade, whose `ready` marks the first frame showing the codex.
    */
   #playOpeningEntrance() {
     const el = this.element;
@@ -445,7 +441,6 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.#animateEntrance(root, CODEX_RISE_CLASS, this.activeTab, 0);
     }
     this.#runAnimation(el, CODEX_OPEN_CLASS);
-    return el.getAnimations().find(a => a.animationName === CODEX_OPEN_CLASS) ?? null;
   }
 
   /**
