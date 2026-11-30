@@ -10,6 +10,10 @@ Não edite as seções de versão à mão.
 
 ## Unreleased
 
+### Fixed
+
+- Trocar idioma, tema ou modo de exibição logo depois de fechar o Lorekeeper não o reabre mais.
+
 ## v0.4.0 - 2026-11-30
 
 **Compatibilidade:** Foundry VTT (mínimo 14, verificado 14.370)

@@ -148,7 +148,8 @@ Hooks.once("init", () => {
     default: LANGUAGE_MODES.AUTO,
     onChange: async () => {
       await syncWorldLanguage();
-      if (appInstance?.rendered) appInstance.render({ force: true });
+      // Never forced: a forced refresh queued right after a close would reopen the codex.
+      if (appInstance?.rendered) appInstance.render();
       LorekeeperCategoryManager.refreshAll();
       // Built-in category names are localized in the entry editor's select.
       for (const app of foundry.applications.instances.values()) {
@@ -165,7 +166,7 @@ Hooks.once("init", () => {
     type: String,
     choices: themeRegistry.getChoices(),
     default: DEFAULT_THEME_ID,
-    onChange: () => appInstance?.rendered && appInstance.render({ force: true })
+    onChange: () => appInstance?.rendered && appInstance.render()
   });
 
   game.settings.register(MODULE_ID, SETTINGS.DISPLAY_MODE, {
@@ -179,7 +180,7 @@ Hooks.once("init", () => {
       [DISPLAY_MODES.OVERLAY]: "LOREKEEPER.Settings.DisplayModeOverlay"
     },
     default: DISPLAY_MODES.FULLSCREEN,
-    onChange: () => appInstance?.rendered && appInstance.render({ force: true })
+    onChange: () => appInstance?.rendered && appInstance.render()
   });
 
   game.settings.register(MODULE_ID, SETTINGS.HIDE_FOLDER_GM, {
