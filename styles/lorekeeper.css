@@ -1281,11 +1281,34 @@
   }
 }
 
+/* Opening (Trunk 7.3): the whole codex fades in while its body rises, as long as the page turn.
+   The body only moves, so the root's fade is the single opacity change. */
+@keyframes lk-codex-open {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes lk-codex-rise {
+  from {
+    transform: translateY(var(--lk-page-enter-distance));
+  }
+}
+
+.lorekeeper-app.lk-codex-open {
+  animation: lk-codex-open var(--lk-codex-open-duration) ease-out backwards;
+}
+
+.lorekeeper-app .lk-codex-rise {
+  animation: lk-codex-rise var(--lk-codex-open-duration) ease-out backwards;
+}
+
 .lorekeeper-app .lk-page-enter {
   animation: lk-page-enter var(--lk-page-enter-duration) ease-out backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .lorekeeper-app,
   .lorekeeper-app *,
   .lorekeeper-app *::before,
   .lorekeeper-app *::after,

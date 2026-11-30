@@ -56,7 +56,12 @@ const QUICK_CREATE_ID = "lorekeeper-codex-quick-create";
 const ALL_PARTS = ["header", "sidebar", "detail"];
 /** Body parts that play the tab entrance (Trunk 7.2); the header never animates. */
 const BODY_PARTS = ["sidebar", "detail"];
+/** Body entrances; each class is also the name of its keyframes. */
 const PAGE_ENTER_CLASS = "lk-page-enter";
+const CODEX_RISE_CLASS = "lk-codex-rise";
+const BODY_ENTRANCES = [PAGE_ENTER_CLASS, CODEX_RISE_CLASS];
+/** Whole-codex fade on opening (Trunk 7.3); also the name of its keyframes. */
+const CODEX_OPEN_CLASS = "lk-codex-open";
 const REFRESH_DEBOUNCE_MS = 50;
 
 /**
@@ -208,14 +213,18 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
-    // Opening the codex is never a tab switch.
+    // Opening the codex is never a tab switch; it has its own entrance, timed with the sound.
     this.#tabEntrance = null;
+    const opening = this.#playOpeningEntrance();
     const stamp = options.lkOpenStamp;
     if (stamp) {
-      playOpenSound({
+      const cue = () => playOpenSound({
         isCurrent: () => stamp.generation === this.#closeGeneration,
         chimeAtRequest: stamp.chime
       });
+      // Start the sound on the first frame that shows the codex, so sound and motion end together.
+      if (opening) opening.ready.then(cue, cue);
+      else cue();
     }
     const active = document.activeElement;
     this.#opener = active && active !== document.body ? active : null;
@@ -394,10 +403,11 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const id of BODY_PARTS) {
       if (!(id in result)) continue;
       const root = content.querySelector(`[data-application-part="${id}"]`);
-      if (!root?.classList.contains(PAGE_ENTER_CLASS)) continue;
-      const animation = root.getAnimations().find(a => a.animationName === "lk-page-enter");
+      const name = BODY_ENTRANCES.find(cls => root?.classList.contains(cls));
+      if (!name) continue;
+      const animation = root.getAnimations().find(a => a.animationName === name);
       if (animation?.playState === "finished") continue;
-      this.#entranceCarry.set(id, { tab: root.dataset.lkTab, at: Number(animation?.currentTime) || 0 });
+      this.#entranceCarry.set(id, { name, tab: root.dataset.lkTab, at: Number(animation?.currentTime) || 0 });
     }
     return super._replaceHTML(result, content, options);
   }
@@ -414,33 +424,69 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (tab && parts.includes("detail") && rootOf("detail")?.dataset.lkTab === tab) {
       this.#tabEntrance = null;
       this.#entranceCarry.clear();
-      for (const id of BODY_PARTS) this.#animateEntrance(rootOf(id), tab, 0);
+      for (const id of BODY_PARTS) this.#animateEntrance(rootOf(id), PAGE_ENTER_CLASS, tab, 0);
       return;
     }
-    for (const [id, { tab: carried, at }] of this.#entranceCarry) this.#animateEntrance(rootOf(id), carried, at);
+    for (const [id, { name, tab: carried, at }] of this.#entranceCarry) {
+      this.#animateEntrance(rootOf(id), name, carried, at);
+    }
     this.#entranceCarry.clear();
   }
 
   /**
-   * Run the entrance on one body part root that shows `tab`, starting `elapsed` ms in.
+   * Fade the whole codex in and raise its body, for as long as the page-turn sound (Trunk 7.3).
+   * The app root is never replaced by renders, so only the body parts can need a resume.
+   * @returns {Animation|null}  The root fade, whose `ready` marks the first frame showing the codex.
+   */
+  #playOpeningEntrance() {
+    const el = this.element;
+    for (const id of BODY_PARTS) {
+      const root = el.querySelector(`[data-application-part="${id}"]`);
+      this.#animateEntrance(root, CODEX_RISE_CLASS, this.activeTab, 0);
+    }
+    this.#runAnimation(el, CODEX_OPEN_CLASS);
+    return el.getAnimations().find(a => a.animationName === CODEX_OPEN_CLASS) ?? null;
+  }
+
+  /**
+   * Run one body entrance on a part root that shows `tab`, starting `elapsed` ms in.
+   * A root holds one entrance at a time: a new one replaces any other still running.
    * @param {HTMLElement|null} root
+   * @param {string} name  Entrance class, also its keyframes name.
    * @param {string} tab
    * @param {number} elapsed
    */
-  #animateEntrance(root, tab, elapsed) {
+  #animateEntrance(root, name, tab, elapsed) {
     if (root?.dataset.lkTab !== tab) return;
-    const done = event => {
-      // Animation events bubble from descendants.
-      if (event.target !== root) return;
-      root.classList.remove(PAGE_ENTER_CLASS);
+    const running = BODY_ENTRANCES.filter(cls => root.classList.contains(cls));
+    if (running.length) {
+      root.classList.remove(...running);
       root.style.removeProperty("animation-delay");
-      root.removeEventListener("animationend", done);
-      root.removeEventListener("animationcancel", done);
+      // Flush styles so the new entrance starts from scratch even if it reuses the removed class.
+      void root.offsetWidth;
+    }
+    this.#runAnimation(root, name, elapsed);
+  }
+
+  /**
+   * Add an animation class and remove it when that animation ends or is cancelled.
+   * @param {HTMLElement} el
+   * @param {string} name  Class, also its keyframes name.
+   * @param {number} [elapsed=0]  Start this many ms into the animation.
+   */
+  #runAnimation(el, name, elapsed = 0) {
+    const done = event => {
+      // Animation events bubble from descendants, and a replaced entrance cancels with its own name.
+      if (event.target !== el || event.animationName !== name) return;
+      el.classList.remove(name);
+      if (elapsed > 0) el.style.removeProperty("animation-delay");
+      el.removeEventListener("animationend", done);
+      el.removeEventListener("animationcancel", done);
     };
-    root.addEventListener("animationend", done);
-    root.addEventListener("animationcancel", done);
-    if (elapsed > 0) root.style.animationDelay = `-${Math.round(elapsed)}ms`;
-    root.classList.add(PAGE_ENTER_CLASS);
+    el.addEventListener("animationend", done);
+    el.addEventListener("animationcancel", done);
+    if (elapsed > 0) el.style.animationDelay = `-${Math.round(elapsed)}ms`;
+    el.classList.add(name);
   }
 
   /**
