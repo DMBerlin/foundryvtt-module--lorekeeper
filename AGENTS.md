@@ -72,7 +72,7 @@ Este documento instrumentaliza qualquer agente ou modelo de IA (Gemini, Claude, 
 │   ├── themes/registry.mjs      # ThemeRegistry + tema padrão clay-ember
 │   └── apps/
 │       ├── codex-app.mjs        # LorekeeperApp (ApplicationV2)
-│       ├── category-manager.mjs # Modal singleton "Gerenciar categorias" (Ameaças, Descobertas, Missões)
+│       ├── category-manager.mjs # Modal singleton "Gerenciar categorias" (todas as abas, com nome do agrupamento)
 │       ├── entry-editor.mjs     # Modal singleton de criação/edição de Entrada
 │       └── block-editor.mjs     # Modal singleton de criação/edição de Bloco + ProseMirror
 ├── templates/                   # Templates Handlebars (.hbs)
