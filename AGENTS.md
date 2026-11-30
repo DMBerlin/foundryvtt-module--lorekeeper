@@ -66,11 +66,13 @@ Este documento instrumentaliza qualquer agente ou modelo de IA (Gemini, Claude, 
 │   ├── socket.mjs               # Toast clicável + chime Web Audio API
 │   ├── data/
 │   │   ├── block-model.mjs      # LorekeeperBlockModel (TypeDataModel)
+│   │   ├── categories.mjs       # Lógica pura das categorias gerenciadas pelo GM (Trunk 6.6)
 │   │   ├── helpers.mjs          # Lógica pura testável em Node (overrides, sort, group, search)
 │   │   └── repository.mjs       # CRUD em JournalEntry / JournalEntryPage
 │   ├── themes/registry.mjs      # ThemeRegistry + tema padrão clay-ember
 │   └── apps/
 │       ├── codex-app.mjs        # LorekeeperApp (ApplicationV2)
+│       ├── category-manager.mjs # Modal singleton "Gerenciar categorias" (Ameaças, Descobertas, Missões)
 │       ├── entry-editor.mjs     # Modal singleton de criação/edição de Entrada
 │       └── block-editor.mjs     # Modal singleton de criação/edição de Bloco + ProseMirror
 ├── templates/                   # Templates Handlebars (.hbs)

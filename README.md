@@ -37,6 +37,7 @@ Requires Foundry VTT **v14** (verified on build 14.370).
   - **+** on a group heading opens a name field; <kbd>Enter</kbd> creates a hidden entry in that group and keeps the field open for the next one, <kbd>Esc</kbd> cancels. <kbd>Shift</kbd>+click opens the full editor instead.
   - Drag an entry onto another group, or use **Move to group…**, to change the field behind the group. Moving a quest to *Completed* or *Failed* asks first.
   - On *Characters* and *Journal*, **New group** creates a group with its first entry, and the pencil renames a group on every entry in it.
+  - On *Threats*, *Discoveries* and *Quests* (priority), the groups are **categories you manage**: **New category** adds one (optionally with a first entry), the pencil renames it, and **Manage categories…** adds, renames, reorders, restores default names and deletes them. Deleting a category in use asks where its entries go (hidden entries and closed quests included). Entries whose category no longer exists show under *Uncategorized* until you move them. Category names reach every player's client, so keep secrets out of them.
   - Empty groups and these controls are GM-only and hidden during search. Players only see groups with entries they can see.
 - Entries live in a managed **Lorekeeper** folder in the Journal sidebar (hidden from players). Blocks can also be read and edited from Foundry's own journal sheet.
 
