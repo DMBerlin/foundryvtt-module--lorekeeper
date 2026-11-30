@@ -13,6 +13,7 @@ Não edite as seções de versão à mão.
 ### Added
 
 - Som breve de virar página ao abrir o Lorekeeper, no volume de Interface do Foundry, com a configuração por cliente Som de Abertura; o sino de descoberta tem prioridade e os dois nunca tocam juntos.
+- Transição breve de surgimento (fade-in deslizando para cima) no índice e no conteúdo ao trocar de aba; o cabeçalho permanece estático e a animação respeita a preferência de movimento reduzido.
 
 ### Fixed
 

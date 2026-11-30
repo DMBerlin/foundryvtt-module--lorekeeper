@@ -1269,6 +1269,22 @@
   outline-offset: 2px;
 }
 
+/* Tab switch (Trunk 7.2): only the body parts enter; the header stays still. */
+@keyframes lk-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--lk-page-enter-distance));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.lorekeeper-app .lk-page-enter {
+  animation: lk-page-enter var(--lk-page-enter-duration) ease-out backwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lorekeeper-app *,
   .lorekeeper-app *::before,

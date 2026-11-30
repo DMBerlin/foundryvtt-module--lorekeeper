@@ -54,6 +54,9 @@ const FOCUS_KEYS = [["blockId", "block-id"], ["itemId", "item-id"], ["entryId", 
 const QUICK_CREATE_ID = "lorekeeper-codex-quick-create";
 
 const ALL_PARTS = ["header", "sidebar", "detail"];
+/** Body parts that play the tab entrance (Trunk 7.2); the header never animates. */
+const BODY_PARTS = ["sidebar", "detail"];
+const PAGE_ENTER_CLASS = "lk-page-enter";
 const REFRESH_DEBOUNCE_MS = 50;
 
 /**
@@ -153,6 +156,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #announcement = "";
   /** Advanced synchronously by every close request; an opening cue only plays while it holds. */
   #closeGeneration = 0;
+  /** Tab clicked in the header whose body entrance has not played yet (Trunk 7.2). */
+  #tabEntrance = null;
 
   #indexDragDrop = new foundry.applications.ux.DragDrop.implementation({
     dragSelector: ".lk-index-item[data-entry-id]",
@@ -183,6 +188,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** Open directly to a specific tab and entry. */
   async openEntry(tab, entryId) {
+    // A direct jump is never a tab switch, even to the tab a pending click chose.
+    this.#tabEntrance = null;
     if (TABS.includes(tab)) this.activeTab = tab;
     // A direct jump must land on its target, so drop any filter that could hide it.
     this.#clearSearch();
@@ -199,6 +206,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
+    // Opening the codex is never a tab switch.
+    this.#tabEntrance = null;
     const stamp = options.lkOpenStamp;
     if (stamp) {
       playOpenSound({
@@ -366,9 +375,35 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (options.parts?.includes("header")) this.#bindSearchInput();
     if (options.parts?.includes("sidebar")) this.#bindIndex();
     if (options.parts?.includes("detail")) this.#markDisplayedEntryRead();
+    if (!options.isFirstRender) this.#playTabEntrance(options.parts ?? []);
     if (this.#refreshQueued) {
       this.#refreshQueued = false;
       this.#debouncedRefresh();
+    }
+  }
+
+  /**
+   * Play the body entrance of a clicked tab in the first render whose detail shows it,
+   * on each body part showing that tab (Trunk 7.2). Data refreshes never create an entrance.
+   * @param {string[]} parts  Parts this render replaced.
+   */
+  #playTabEntrance(parts) {
+    const tab = this.#tabEntrance;
+    if (!tab || !parts.includes("detail")) return;
+    const roots = BODY_PARTS.map(id => this.element.querySelector(`[data-application-part="${id}"]`));
+    if (roots[1]?.dataset.lkTab !== tab) return;
+    this.#tabEntrance = null;
+    for (const root of roots) {
+      if (root?.dataset.lkTab !== tab) continue;
+      const done = event => {
+        if (event.target !== root) return;
+        root.classList.remove(PAGE_ENTER_CLASS);
+        root.removeEventListener("animationend", done);
+        root.removeEventListener("animationcancel", done);
+      };
+      root.addEventListener("animationend", done);
+      root.addEventListener("animationcancel", done);
+      root.classList.add(PAGE_ENTER_CLASS);
     }
   }
 
@@ -661,10 +696,12 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
    */
   async close(options) {
     this.#closeGeneration += 1;
+    this.#tabEntrance = null;
     return super.close(options);
   }
 
   _onClose(options) {
+    this.#tabEntrance = null;
     this.#clearSearch();
     this.#quickCreate = null;
     this.#endIndexDrag();
@@ -890,6 +927,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const tab = target.dataset.tab;
     if (!TABS.includes(tab) || tab === this.activeTab) return;
     this.activeTab = tab;
+    this.#tabEntrance = tab;
     this.selectedEntryId = null;
     await this.render({ parts: ALL_PARTS });
   }
