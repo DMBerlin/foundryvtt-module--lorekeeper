@@ -10,6 +10,10 @@ Não edite as seções de versão à mão.
 
 ## Unreleased
 
+### Added
+
+- Categorias gerenciadas pelo Mestre em Ameaças, Descobertas e prioridade de Missões: criar, renomear, reordenar, restaurar nome padrão e excluir (movendo as entradas para outra categoria), pelo índice ou pela janela Gerenciar categorias; entradas com categoria inexistente aparecem em Sem categoria em vez de serem reclassificadas em silêncio.
+
 ## v0.3.0 - 2026-11-29
 
 **Compatibilidade:** Foundry VTT (mínimo 14, verificado 14.370)

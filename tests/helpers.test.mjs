@@ -24,6 +24,16 @@ import {
   stripSecretSections,
   toggleSecretSection
 } from "../scripts/data/helpers.mjs";
+import {
+  addCategory,
+  defaultCategories,
+  distinctLabels,
+  normalizeCategoryList,
+  removeCategory,
+  renameCategory,
+  resetCategoryLabel,
+  validateCategoryDeletion
+} from "../scripts/data/categories.mjs";
 import { themeRegistry } from "../scripts/themes/registry.mjs";
 import { DISCOVERY_CATEGORIES, THREAT_TYPES } from "../scripts/constants.mjs";
 
@@ -107,7 +117,10 @@ test("normalizeEntryFlags sets clean tab defaults", () => {
   const flags = normalizeEntryFlags({ tab: "quests", tags: "al-riyad, urgente, al-riyad" });
   assert.equal(flags.tab, "quests");
   assert.deepEqual(flags.tags, ["al-riyad", "urgente"]);
-  assert.equal(flags.tabData.priority, "main");
+  // Managed categories start unassigned (filed under Uncategorized), never coerced to a stock id.
+  assert.equal(flags.tabData.priority, "");
+  assert.equal(indexGroupKey({ flags }, "quests"), "active:uncategorized");
+  assert.equal(normalizeEntryFlags({ tab: "threats", tabData: { threatType: "bad:id" } }, "threats").tabData.threatType, "");
   assert.deepEqual(flags.tabData.objectives, []);
 });
 
@@ -134,7 +147,9 @@ test("groupEntriesForIndex keeps canonical order and adds empty GM targets excep
   const gm = groupEntriesForIndex(quests, "quests", k => k, { includeEmpty: true });
   assert.deepEqual(gm.map(g => g.key), ["active:main", "active:side", "failed"]);
   assert.deepEqual(gm.map(g => g.closed), [false, false, true]);
-  assert.equal(gm[0].label, "LOREKEEPER.Index.ActiveQuests.main");
+  assert.equal(gm[0].label, "LOREKEEPER.Index.ActiveQuest");
+  const labels = { "LOREKEEPER.Index.ActiveQuest": "Active · {label}", "LOREKEEPER.QuestPriority.main": "Main" };
+  assert.equal(groupEntriesForIndex([], "quests", k => labels[k] ?? k, { includeEmpty: true })[0].label, "Active · Main");
 
   const threats = groupEntriesForIndex([], "threats", k => k, { includeEmpty: true });
   assert.deepEqual(threats.map(g => g.key), [...THREAT_TYPES]);
@@ -224,9 +239,10 @@ test("planEntryOrder places by sibling ID across a filtered view and skips no-op
 });
 
 test("normalizeTabData rejects unknown enums and drops unknown keys", () => {
-  const quest = normalizeTabData("quests", { priority: "ultra", questStatus: "completed", isHandout: true, giverName: "  Ana " });
+  const quest = normalizeTabData("quests", { priority: "bad id!", questStatus: "ultra", isHandout: true, giverName: "  Ana " });
   assert.equal(quest.priority, normalizeTabData("quests", {}).priority);
-  assert.equal(quest.questStatus, "completed");
+  assert.equal(quest.questStatus, "active");
+  assert.equal(normalizeTabData("quests", { questStatus: "completed" }).questStatus, "completed");
   assert.equal(quest.giverName, "Ana");
   assert.equal("isHandout" in quest, false);
 
@@ -484,4 +500,106 @@ test("projectEntryView shows a per-user grant as new only to the granted user", 
   assert.deepEqual(granted.readMarker, { entry: 500, blocks: [["p1", 400]] });
   const read = projectEntryView(raw, { isGM: false, userId: "b", readState: granted.readMarker });
   assert.equal(read.unread, false);
+});
+
+const stock = { "LOREKEEPER.ThreatType.creature": "Creature", "LOREKEEPER.ThreatType.faction": "Faction" };
+const loc = k => stock[k] ?? k;
+
+test("category mutators refuse blank, duplicate (case-insensitive) and reserved names or ids", () => {
+  const list = defaultCategories("threats");
+  assert.equal(addCategory("threats", list, { id: "x1", label: "  " }, loc).error, "invalidName");
+  assert.equal(addCategory("threats", list, { id: "x1", label: "creature" }, loc).error, "duplicate");
+  assert.equal(addCategory("threats", list, { id: "uncategorized", label: "Cult" }, loc).error, "invalidId");
+  assert.equal(addCategory("threats", list, { id: "creature", label: "Cult" }, loc).error, "invalidId");
+  const { list: next } = addCategory("threats", list, { id: "x1", label: " Cult " }, loc);
+  assert.deepEqual(next.at(-1), { id: "x1", label: "Cult" });
+  assert.equal(renameCategory("threats", next, "x1", "FACTION", loc).error, "duplicate");
+});
+
+test("renaming a built-in back to its stock name stores null; reset refuses a taken stock name", () => {
+  const list = defaultCategories("threats");
+  const renamed = renameCategory("threats", list, "creature", "Beast", loc).list;
+  assert.equal(renamed.find(c => c.id === "creature").label, "Beast");
+  assert.equal(renameCategory("threats", renamed, "creature", "Creature", loc).list.find(c => c.id === "creature").label, null);
+  const taken = addCategory("threats", renamed, { id: "c2", label: "Creature" }, loc).list;
+  assert.equal(resetCategoryLabel("threats", taken, "creature", loc).error, "duplicate");
+});
+
+test("the last category cannot be deleted and an in-use delete needs another live target", () => {
+  const one = [{ id: "solo", label: "Solo" }];
+  assert.equal(removeCategory(one, "solo").error, "lastCategory");
+  const list = [{ id: "a", label: "A" }, { id: "b", label: "B" }];
+  assert.equal(validateCategoryDeletion(list, "a", null, false), null);
+  assert.equal(validateCategoryDeletion(list, "a", null, true), "missing");
+  assert.equal(validateCategoryDeletion(list, "a", "a", true), "sameTarget");
+  assert.equal(validateCategoryDeletion(list, "a", "gone", true), "missing");
+  assert.equal(validateCategoryDeletion(list, "a", "b", true), null);
+});
+
+test("normalizeCategoryList drops malformed, duplicate and unnamed custom records, never returning empty", () => {
+  const list = normalizeCategoryList("threats", [
+    { id: "creature", label: "" }, { id: "creature", label: "Dup" }, { id: "bad id!", label: "X" },
+    { id: "k1", label: "" }, { id: "k2", label: " Cult " }
+  ]);
+  assert.deepEqual(list, [{ id: "creature", label: null }, { id: "k2", label: "Cult" }]);
+  assert.deepEqual(normalizeCategoryList("threats", []), defaultCategories("threats"));
+});
+
+test("custom categories set index order; unknown ids keep their value and file under Uncategorized", () => {
+  const categories = [{ id: "k2", label: "Cult" }, { id: "creature", label: null }];
+  const kept = normalizeTabData("threats", { threatType: "gone1" });
+  assert.equal(kept.threatType, "gone1");
+  const entries = [
+    { id: "a", flags: { tabData: { threatType: "creature" } } },
+    { id: "b", flags: { tabData: kept } }
+  ];
+  const gm = groupEntriesForIndex(entries, "threats", loc, { includeEmpty: true, categories });
+  assert.deepEqual(gm.map(g => [g.key, g.label, g.count]), [["k2", "Cult", 0], ["creature", "Creature", 1], ["uncategorized", "LOREKEEPER.Index.Uncategorized", 1]]);
+  assert.equal(gm.at(-1).uncategorized, true);
+  // Players never see empty categories.
+  assert.deepEqual(groupEntriesForIndex(entries.slice(0, 1), "threats", loc, { categories }).map(g => g.key), ["creature"]);
+  assert.deepEqual(indexGroupDestinations(entries, "threats", loc, categories).map(d => d.key), ["k2", "creature"]);
+  assert.equal(indexGroupPatch("threats", "uncategorized", entries, categories), null);
+  assert.equal(indexGroupPatch("threats", "faction", entries, categories), null);
+  assert.deepEqual(indexGroupPatch("threats", "k2", entries, categories), { threatType: "k2" });
+});
+
+test("custom quest priorities group active quests and patch status back to active", () => {
+  const categories = [{ id: "urgent", label: "Urgent" }];
+  const entry = { id: "q", flags: { tabData: { priority: "urgent", questStatus: "completed" } } };
+  assert.equal(indexGroupKey(entry, "quests", categories), "completed");
+  assert.equal(indexGroupKey({ flags: { tabData: { priority: "urgent" } } }, "quests", categories), "active:urgent");
+  assert.deepEqual(indexGroupPatch("quests", "active:urgent", [], categories), { questStatus: "active", priority: "urgent" });
+  const fmt = k => (k === "LOREKEEPER.Index.ActiveQuest" ? "Active · {label}" : k);
+  assert.equal(groupEntriesForIndex([], "quests", fmt, { includeEmpty: true, categories })[0].label, "Active · Urgent");
+});
+
+test("matchesSearch also matches extra terms such as the category label", () => {
+  const view = { effectiveName: "Ghoul", flags: { tabData: {} }, blocks: [] };
+  assert.equal(matchesSearch(view, "cult"), false);
+  assert.equal(matchesSearch(view, "cult", { extra: ["Cult of Ash"] }), true);
+});
+
+test("category names cannot take the Uncategorized heading's name", () => {
+  const localize = k => (k === "LOREKEEPER.Index.Uncategorized" ? "Uncategorized" : k);
+  const list = defaultCategories("threats");
+  assert.equal(addCategory("threats", list, { id: "x", label: " uncategorized " }, localize).error, "duplicate");
+  assert.equal(renameCategory("threats", list, list[0].id, "UNCATEGORIZED", localize).error, "duplicate");
+});
+
+test("distinctLabels numbers names that still collide in a chooser", () => {
+  const out = distinctLabels([{ id: "a", label: "Creature" }, { id: "b", label: "Beast" }, { id: "c", label: "creature" }]);
+  assert.deepEqual(out.map(o => o.label), ["Creature", "Beast", "creature (2)"]);
+  assert.equal(out[2].id, "c");
+});
+
+test("distinctLabels never lands a suffix on another real name", () => {
+  const out = distinctLabels([{ label: "Criatura" }, { label: "Criatura (2)" }, { label: "criatura" }]);
+  assert.deepEqual(out.map(o => o.label), ["Criatura", "Criatura (2)", "criatura (3)"]);
+});
+
+test("non-string category values are malformed, never a live id", () => {
+  assert.equal(normalizeTabData("threats", { threatType: ["creature"] }).threatType, "");
+  assert.equal(normalizeTabData("threats", { threatType: " creature " }).threatType, "creature");
+  assert.equal(indexGroupKey({ flags: { tabData: { threatType: ["creature"] } } }, "threats"), indexGroupKey({ flags: { tabData: {} } }, "threats"));
 });

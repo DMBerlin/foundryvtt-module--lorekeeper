@@ -1,6 +1,7 @@
 import { BLOCK_PAGE_TYPE, MODULE_ID } from "../constants.mjs";
+import { MANAGED_CATEGORY_FIELDS } from "./categories.mjs";
 import { normalizeEntryFlags } from "./helpers.mjs";
-import { ensureFolders, isCodexJournal } from "./repository.mjs";
+import { ensureFolders, getCategories, isCodexJournal, withManagedTabLocks } from "./repository.mjs";
 
 /** Legacy marker: demo entries created before the `demo` provenance flag used this prep tag. */
 const LEGACY_DEMO_TAG = "lk-demo-seed";
@@ -246,8 +247,15 @@ export async function seedDemoData({ replace = false } = {}) {
     const now = Date.now();
     const own = CONST.DOCUMENT_OWNERSHIP_LEVELS;
 
-    const docsData = buildDemoPlan().map(item => {
+    // Categories resolve and the batch lands under the tab locks, so a delete cannot interleave.
+    const created = await withManagedTabLocks(() => JournalEntry.createDocuments(buildDemoPlan().map(item => {
       const flags = normalizeEntryFlags({ ...item.data, tab: item.tab }, item.tab);
+      // The plan uses stock ids; the GM may have deleted them, so fall back to the first live category.
+      const field = MANAGED_CATEGORY_FIELDS[item.tab];
+      if (field) {
+        const list = getCategories(item.tab);
+        if (!list.some(c => c.id === flags.tabData[field])) flags.tabData[field] = list[0].id;
+      }
       if (item.revealed) flags.lastRevealedAt = now;
       flags.demo = true;
 
@@ -270,10 +278,9 @@ export async function seedDemoData({ replace = false } = {}) {
           }
         }))
       };
-    });
+    })));
 
-    // Create before deleting so a failed replace never leaves the world without demo data.
-    const created = await JournalEntry.createDocuments(docsData);
+    // Created before deleting so a failed replace never leaves the world without demo data.
     if (existing.length) await JournalEntry.deleteDocuments(existing.map(d => d.id));
     console.info(`${MODULE_ID} | Seeded ${created.length} demo entries.`);
     return created.length;

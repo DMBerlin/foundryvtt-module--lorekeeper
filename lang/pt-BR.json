@@ -192,7 +192,10 @@
       },
       "GroupName": {
         "journal": "Ato (ou capítulo)",
-        "characters": "Afiliação"
+        "characters": "Afiliação",
+        "threats": "Tipo de ameaça",
+        "discoveries": "Categoria",
+        "quests": "Prioridade"
       },
       "AddToGroup": "Nova entrada em {group}",
       "AddHint": "Shift+clique abre o editor completo",
@@ -221,20 +224,63 @@
         "characters": "Sem afiliação",
         "journal": "Sem ato nem capítulo"
       },
-      "ActiveQuests": {
-        "main": "Ativas · Principais",
-        "side": "Ativas · Secundárias"
-      },
       "GroupExists": "Já existe um grupo chamado {group}. Use o + dele para adicionar entradas.",
       "MergeTitle": "Unir grupos",
       "MergeGroups": "Já existe um grupo chamado <strong>{target}</strong>. Mover todas as entradas de <strong>{group}</strong> para ele?",
-      "EditorBusy": "Já há uma entrada nova não salva aberta. Salve ou feche-a antes; o nome digitado foi mantido."
+      "EditorBusy": "Já há uma entrada nova não salva aberta. Salve ou feche-a antes; o nome digitado foi mantido.",
+      "Uncategorized": "Sem categoria",
+      "ActiveQuest": "Ativas · {label}",
+      "ManageCategories": "Gerenciar categorias…",
+      "NewCategory": "Nova categoria",
+      "FirstEntryOptional": "Primeira entrada (opcional)",
+      "ChooseDestination": "Escolha o destino…"
     },
     "Toast": {
       "Updated": "Lorekeeper Atualizado — {tab}: {name}"
     },
     "Sheets": {
       "Block": "Bloco do Lorekeeper"
+    },
+    "Categories": {
+      "Title": "Categorias · {tab}",
+      "Intro": {
+        "threats": "Os tipos de ameaça agrupam o índice de Ameaças. As entradas mantêm o tipo quando você o renomeia.",
+        "discoveries": "As categorias agrupam o índice de Descobertas. As entradas mantêm a categoria quando você a renomeia.",
+        "quests": "As prioridades agrupam as missões ativas. Missões concluídas e fracassadas continuam agrupadas por status."
+      },
+      "ListLabel": "Categorias",
+      "Renamed": "renomeada",
+      "EntryCount": "{count} entradas",
+      "UncategorizedCount": "{count} entradas usam uma categoria que não existe mais e aparecem em Sem categoria.",
+      "RenameOf": "Renomear {name}",
+      "ResetOf": "Restaurar o nome padrão de {name}",
+      "DeleteOf": "Excluir {name}",
+      "MoveUpOf": "Mover {name} para cima",
+      "MoveDownOf": "Mover {name} para baixo",
+      "Add": "Adicionar categoria",
+      "Save": "Salvar",
+      "Delete": "Excluir",
+      "VisibleHint": "Os nomes das categorias são enviados a todos os clientes conectados; evite spoilers neles.",
+      "RenameHint": "As entradas dessa categoria acompanham o novo nome.",
+      "Created": "Categoria {name} criada",
+      "Deleted": "Categoria excluída; {count} entradas movidas.",
+      "ConfirmDelete": "Excluir a categoria <strong>{name}</strong>? Nenhuma entrada a usa.",
+      "ConfirmDeleteInUse": "<strong>{name}</strong> é usada por {count} entradas, incluindo ocultas e missões encerradas. Mover para:",
+      "MoveEntriesTo": "Mover entradas para",
+      "Errors": {
+        "invalidName": "A categoria precisa de um nome.",
+        "duplicate": "Já existe uma categoria com esse nome.",
+        "missing": "Essa categoria não existe mais.",
+        "lastCategory": "A última categoria não pode ser excluída.",
+        "sameTarget": "Escolha outra categoria para as entradas.",
+        "invalidId": "Não foi possível criar a categoria; tente de novo.",
+        "forbidden": "Só o Mestre pode alterar categorias.",
+        "partial": "{count} entradas não puderam ser movidas, então a categoria foi mantida. Tente excluí-la de novo.",
+        "failed": "A alteração de categoria falhou.",
+        "stale": "Esta categoria foi renomeada nesse meio-tempo. Confira o novo nome e tente de novo.",
+        "gone": "A categoria escolhida foi excluída nesse meio-tempo. Escolha outra e salve de novo.",
+        "firstEntryGone": "\"{name}\" não foi criada: a categoria foi excluída nesse meio-tempo."
+      }
     }
   },
   "TYPES": {

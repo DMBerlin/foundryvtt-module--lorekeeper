@@ -192,7 +192,10 @@
       },
       "GroupName": {
         "journal": "Act (or chapter)",
-        "characters": "Affiliation"
+        "characters": "Affiliation",
+        "threats": "Threat type",
+        "discoveries": "Category",
+        "quests": "Priority"
       },
       "AddToGroup": "New entry in {group}",
       "AddHint": "Shift+click opens the full editor",
@@ -221,20 +224,63 @@
         "characters": "No affiliation",
         "journal": "No act or chapter"
       },
-      "ActiveQuests": {
-        "main": "Active · Main",
-        "side": "Active · Side"
-      },
       "GroupExists": "A group named {group} already exists. Use its + to add entries.",
       "MergeTitle": "Merge groups",
       "MergeGroups": "A group named <strong>{target}</strong> already exists. Move every entry of <strong>{group}</strong> into it?",
-      "EditorBusy": "An unsaved new entry is already open. Save or close it first; your typed name was kept."
+      "EditorBusy": "An unsaved new entry is already open. Save or close it first; your typed name was kept.",
+      "Uncategorized": "Uncategorized",
+      "ActiveQuest": "Active · {label}",
+      "ManageCategories": "Manage categories…",
+      "NewCategory": "New category",
+      "FirstEntryOptional": "First entry (optional)",
+      "ChooseDestination": "Choose destination…"
     },
     "Toast": {
       "Updated": "Lorekeeper Updated — {tab}: {name}"
     },
     "Sheets": {
       "Block": "Lorekeeper Block"
+    },
+    "Categories": {
+      "Title": "Categories · {tab}",
+      "Intro": {
+        "threats": "Threat types group the Threats index. Entries keep their type when you rename it.",
+        "discoveries": "Categories group the Discoveries index. Entries keep their category when you rename it.",
+        "quests": "Priorities group active quests. Completed and failed quests stay grouped by status."
+      },
+      "ListLabel": "Categories",
+      "Renamed": "renamed",
+      "EntryCount": "{count} entries",
+      "UncategorizedCount": "{count} entries use a category that no longer exists and show under Uncategorized.",
+      "RenameOf": "Rename {name}",
+      "ResetOf": "Restore the default name of {name}",
+      "DeleteOf": "Delete {name}",
+      "MoveUpOf": "Move {name} up",
+      "MoveDownOf": "Move {name} down",
+      "Add": "Add category",
+      "Save": "Save",
+      "Delete": "Delete",
+      "VisibleHint": "Category names are sent to every connected client, so avoid spoilers in them.",
+      "RenameHint": "Entries filed under it follow the new name.",
+      "Created": "Created category {name}",
+      "Deleted": "Category deleted; {count} entries moved.",
+      "ConfirmDelete": "Delete the category <strong>{name}</strong>? No entries use it.",
+      "ConfirmDeleteInUse": "<strong>{name}</strong> is used by {count} entries, including hidden ones and closed quests. Move them to:",
+      "MoveEntriesTo": "Move entries to",
+      "Errors": {
+        "invalidName": "A category needs a name.",
+        "duplicate": "A category with that name already exists.",
+        "missing": "That category no longer exists.",
+        "lastCategory": "The last category cannot be deleted.",
+        "sameTarget": "Choose a different category for its entries.",
+        "invalidId": "Could not create the category; try again.",
+        "forbidden": "Only a GM can change categories.",
+        "partial": "{count} entries could not be moved, so the category was kept. Try deleting it again.",
+        "failed": "The category change failed.",
+        "stale": "This category was renamed meanwhile. Check the new name and try again.",
+        "gone": "The chosen category was deleted meanwhile. Pick another one and save again.",
+        "firstEntryGone": "\"{name}\" was not created: its category was deleted meanwhile."
+      }
     }
   },
   "TYPES": {

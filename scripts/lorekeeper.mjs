@@ -23,6 +23,9 @@ import { themeRegistry } from "./themes/registry.mjs";
 import { registerSocket } from "./socket.mjs";
 import { LorekeeperApp } from "./apps/codex-app.mjs";
 import { LorekeeperBlockPageSheet } from "./apps/block-page-sheet.mjs";
+import { LorekeeperCategoryManager } from "./apps/category-manager.mjs";
+import { LorekeeperEntryEditor } from "./apps/entry-editor.mjs";
+import { defaultCategories, MANAGED_CATEGORY_TABS } from "./data/categories.mjs";
 import { clearDemoData, seedDemoData } from "./data/demo-seed.mjs";
 
 let appInstance = null;
@@ -102,6 +105,18 @@ function renderControlBadge() {
 
 const updateControlBadge = foundry.utils.debounce(renderControlBadge, 50);
 
+/** Category usage counts follow entry changes. */
+const refreshManagers = foundry.utils.debounce(() => LorekeeperCategoryManager.refreshAll(), 100);
+
+/** A tab's categories changed (any client): refresh the codex, its managers and open editors. */
+function onCategoriesChanged(tab) {
+  appInstance?.refreshFromHook();
+  LorekeeperCategoryManager.refreshAll();
+  for (const app of foundry.applications.instances.values()) {
+    if (app instanceof LorekeeperEntryEditor && app.tab === tab) app.refreshCategories();
+  }
+}
+
 Hooks.once("init", () => {
   // Register custom JournalEntryPage subtype DataModel and its native journal sheet
   CONFIG.JournalEntryPage.dataModels[BLOCK_PAGE_TYPE] = LorekeeperBlockModel;
@@ -134,6 +149,11 @@ Hooks.once("init", () => {
     onChange: async () => {
       await syncWorldLanguage();
       if (appInstance?.rendered) appInstance.render({ force: true });
+      LorekeeperCategoryManager.refreshAll();
+      // Built-in category names are localized in the entry editor's select.
+      for (const app of foundry.applications.instances.values()) {
+        if (app instanceof LorekeeperEntryEditor) app.refreshCategories();
+      }
     }
   });
 
@@ -180,6 +200,17 @@ Hooks.once("init", () => {
     type: Boolean,
     default: true
   });
+
+  // Managed categories (Trunk 6.6): world-scoped, so only GMs can write them; edited in the codex.
+  for (const tab of MANAGED_CATEGORY_TABS) {
+    game.settings.register(MODULE_ID, SETTINGS.CATEGORIES[tab], {
+      scope: "world",
+      config: false,
+      type: Object,
+      default: { list: defaultCategories(tab) },
+      onChange: () => onCategoriesChanged(tab)
+    });
+  }
 
   // Shift+L: Shift+C belongs to core.focusChat (PRIORITY) in v14.
   game.keybindings.register(MODULE_ID, "toggleCodex", {
@@ -246,6 +277,7 @@ for (const hookName of ["createJournalEntry", "updateJournalEntry", "deleteJourn
   Hooks.on(hookName, doc => {
     if (!isCodexJournal(doc)) return;
     appInstance?.refreshFromHook();
+    refreshManagers();
     updateControlBadge();
   });
 }

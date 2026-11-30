@@ -78,7 +78,13 @@ export const SETTINGS = Object.freeze({
   THEME: "theme",
   DISPLAY_MODE: "displayMode",
   HIDE_FOLDER_GM: "hideFolderGm",
-  DISCOVERY_SOUND: "discoverySound"
+  DISCOVERY_SOUND: "discoverySound",
+  /** Hidden world settings holding each managed tab's categories (Trunk 6.6). */
+  CATEGORIES: Object.freeze({
+    threats: "categoriesThreats",
+    discoveries: "categoriesDiscoveries",
+    quests: "categoriesQuests"
+  })
 });
 
 export const LANGUAGE_MODES = Object.freeze({

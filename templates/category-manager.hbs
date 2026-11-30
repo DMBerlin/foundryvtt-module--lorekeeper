@@ -1,0 +1,42 @@
+<div class="lk-category-manager">
+  <p class="lk-category-intro">{{intro}}</p>
+  <ul class="lk-category-list" aria-label="{{lkLocalize 'LOREKEEPER.Categories.ListLabel'}}">
+    {{#each rows}}
+      <li class="lk-category-row" data-category-id="{{id}}">
+        <span class="lk-category-name">
+          {{name}}
+          {{#if renamed}}<span class="lk-category-badge">{{lkLocalize "LOREKEEPER.Categories.Renamed"}}</span>{{/if}}
+        </span>
+        <span class="lk-category-count">{{countLabel}}</span>
+        <span class="lk-category-actions">
+          <button type="button" class="lk-ghost-btn" data-action="moveCategoryUp" data-category-id="{{id}}" aria-label="{{upLabel}}" data-tooltip {{#if (or isFirst ../busy)}}disabled{{/if}}>
+            <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="lk-ghost-btn" data-action="moveCategoryDown" data-category-id="{{id}}" aria-label="{{downLabel}}" data-tooltip {{#if (or isLast ../busy)}}disabled{{/if}}>
+            <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="lk-ghost-btn" data-action="renameCategory" data-category-id="{{id}}" aria-label="{{renameLabel}}" data-tooltip {{#if ../busy}}disabled{{/if}}>
+            <i class="fa-solid fa-pen" aria-hidden="true"></i>
+          </button>
+          {{#if renamed}}
+            <button type="button" class="lk-ghost-btn" data-action="resetCategory" data-category-id="{{id}}" aria-label="{{resetLabel}}" data-tooltip {{#if ../busy}}disabled{{/if}}>
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+            </button>
+          {{/if}}
+          <button type="button" class="lk-ghost-btn is-danger" data-action="deleteCategory" data-category-id="{{id}}" aria-label="{{deleteLabel}}" data-tooltip {{#unless ../canDelete}}disabled{{/unless}} {{#if ../busy}}disabled{{/if}}>
+            <i class="fa-solid fa-trash" aria-hidden="true"></i>
+          </button>
+        </span>
+      </li>
+    {{/each}}
+  </ul>
+  {{#if uncategorized}}
+    <p class="lk-category-uncategorized">{{uncategorizedLabel}}</p>
+  {{/if}}
+  <p class="hint">{{lkLocalize "LOREKEEPER.Categories.VisibleHint"}}</p>
+  <footer class="lk-category-footer">
+    <button type="button" data-action="addCategory" {{#if busy}}disabled{{/if}}>
+      <i class="fa-solid fa-plus" aria-hidden="true"></i> {{lkLocalize "LOREKEEPER.Categories.Add"}}
+    </button>
+  </footer>
+</div>

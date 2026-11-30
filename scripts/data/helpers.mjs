@@ -2,14 +2,19 @@ import {
   CHARACTER_DISPOSITIONS,
   OBJECTIVE_STATUSES,
   CHARACTER_STATUSES,
-  DISCOVERY_CATEGORIES,
   IMAGE_MODES,
-  QUEST_PRIORITIES,
   QUEST_STATUSES,
   TABS,
   THREAT_STATUSES,
-  THREAT_TYPES
 } from "../constants.mjs";
+import {
+  categoryLabel,
+  defaultCategories,
+  isCategoryId,
+  isManagedTab,
+  MANAGED_CATEGORY_FIELDS,
+  UNCATEGORIZED_KEY
+} from "./categories.mjs";
 
 /**
  * Strip HTML tags into plain searchable text.
@@ -84,16 +89,17 @@ export function defaultTabData(tab) {
       return { act: "", chapter: "", sessionNumber: 1, inGameDate: "" };
     case "quests":
       return {
-        priority: QUEST_PRIORITIES[0],
+        // Managed categories (Trunk 6.6) start unassigned; creation files them under the first live one.
+        priority: "",
         questStatus: QUEST_STATUSES[0],
         giverName: "",
         objectives: []
       };
     case "discoveries":
-      return { subCategory: DISCOVERY_CATEGORIES[0] };
+      return { subCategory: "" };
     case "threats":
       return {
-        threatType: THREAT_TYPES[0],
+        threatType: "",
         threatStatus: THREAT_STATUSES[0],
         traits: []
       };
@@ -110,6 +116,12 @@ export function defaultTabData(tab) {
 
 const pick = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback);
 const text = value => String(value ?? "").trim();
+/**
+ * A managed category id is kept as stored, even when the tab's list no longer has it:
+ * the index files it under Uncategorized instead of silently re-filing it (Trunk 6.6).
+ * A missing or malformed value (including a non-string) is "", also Uncategorized.
+ */
+const categoryValue = value => (typeof value === "string" && isCategoryId(value.trim()) ? value.trim() : "");
 
 /**
  * Normalize quest objectives or threat traits into a clean, deduplicated list.
@@ -156,6 +168,7 @@ export function normalizeSubItems(list, kind) {
 /**
  * Validate tab-specific data against the allowed enums for that tab.
  * Unknown keys are dropped so stale or malformed flags cannot leak into views.
+ * Managed categories are only checked for shape, never against the live list.
  * @param {string} tab
  * @param {object} raw
  * @returns {object}
@@ -175,16 +188,16 @@ export function normalizeTabData(tab, raw = {}) {
     }
     case "quests":
       return {
-        priority: pick(src.priority, QUEST_PRIORITIES, base.priority),
+        priority: categoryValue(src.priority),
         questStatus: pick(src.questStatus, QUEST_STATUSES, base.questStatus),
         giverName: text(src.giverName),
         objectives: normalizeSubItems(src.objectives, "objectives")
       };
     case "discoveries":
-      return { subCategory: pick(src.subCategory, DISCOVERY_CATEGORIES, base.subCategory) };
+      return { subCategory: categoryValue(src.subCategory) };
     case "threats":
       return {
-        threatType: pick(src.threatType, THREAT_TYPES, base.threatType),
+        threatType: categoryValue(src.threatType),
         threatStatus: pick(src.threatStatus, THREAT_STATUSES, base.threatStatus),
         traits: normalizeSubItems(src.traits, "traits")
       };
@@ -386,13 +399,45 @@ export const UNGROUPED_KEY = "none";
 export const FREE_TEXT_INDEX_TABS = Object.freeze(["journal", "characters"]);
 /** Quest groups that close a quest: moving into them asks for confirmation, creating in them is not offered. */
 export const CLOSED_QUEST_GROUPS = Object.freeze(["completed", "failed"]);
+export { UNCATEGORIZED_KEY };
 
-/** Canonical group keys of fixed-list tabs, in display order. */
-function fixedGroupKeys(tab) {
-  if (tab === "threats") return [...THREAT_TYPES];
-  if (tab === "discoveries") return [...DISCOVERY_CATEGORIES];
-  if (tab === "quests") return [...QUEST_PRIORITIES.map(p => `active:${p}`), ...CLOSED_QUEST_GROUPS];
-  return null;
+const ACTIVE_PREFIX = "active:";
+
+/**
+ * Canonical group keys of category tabs, in display order: the tab's categories (quests:
+ * as active groups), then Uncategorized, then closed quests.
+ * @param {string} tab
+ * @param {Array<{ id: string }>} categories
+ * @returns {string[]|null}  `null` on free-text tabs.
+ */
+function fixedGroupKeys(tab, categories) {
+  if (!isManagedTab(tab)) return null;
+  const ids = [...categories.map(c => c.id), UNCATEGORIZED_KEY];
+  if (tab === "quests") return [...ids.map(id => `${ACTIVE_PREFIX}${id}`), ...CLOSED_QUEST_GROUPS];
+  return ids;
+}
+
+/**
+ * The category id behind a group key, or `null` (Uncategorized, closed quests, free text).
+ * @param {string} tab
+ * @param {string} key
+ * @returns {string|null}
+ */
+export function groupCategoryId(tab, key) {
+  if (!isManagedTab(tab)) return null;
+  const id = tab === "quests"
+    ? (String(key).startsWith(ACTIVE_PREFIX) ? String(key).slice(ACTIVE_PREFIX.length) : null)
+    : String(key);
+  return id && id !== UNCATEGORIZED_KEY ? id : null;
+}
+
+/**
+ * Index group key filing an entry under a category.
+ * @param {string} tab
+ * @param {string} id
+ */
+export function categoryGroupKey(tab, id) {
+  return tab === "quests" ? `${ACTIVE_PREFIX}${id}` : id;
 }
 
 /** Free-text value an entry is filed under (journal: act, else chapter). */
@@ -404,19 +449,21 @@ function freeTextValue(tab, tabData = {}) {
 /**
  * Stable key of the index group an entry belongs to. Keys never come from rendered
  * labels: free-text values are prefixed (`v:`), so a literal "Unaffiliated" is not
- * the empty group.
+ * the empty group. A category missing from the tab's list files under Uncategorized.
  * @param {{ flags?: { tabData?: object } }} entry
  * @param {string} tab
+ * @param {Array<{ id: string }>} [categories]  The tab's live categories.
  * @returns {string}
  */
-export function indexGroupKey(entry, tab) {
+export function indexGroupKey(entry, tab, categories = defaultCategories(tab)) {
   const td = entry?.flags?.tabData ?? {};
-  if (tab === "threats") return pick(td.threatType, THREAT_TYPES, THREAT_TYPES[0]);
-  if (tab === "discoveries") return pick(td.subCategory, DISCOVERY_CATEGORIES, DISCOVERY_CATEGORIES[0]);
-  if (tab === "quests") {
-    const status = pick(td.questStatus, QUEST_STATUSES, QUEST_STATUSES[0]);
-    if (status !== "active") return status;
-    return `active:${pick(td.priority, QUEST_PRIORITIES, QUEST_PRIORITIES[0])}`;
+  if (isManagedTab(tab)) {
+    if (tab === "quests") {
+      const status = pick(td.questStatus, QUEST_STATUSES, QUEST_STATUSES[0]);
+      if (status !== "active") return status;
+    }
+    const id = categoryValue(td[MANAGED_CATEGORY_FIELDS[tab]]);
+    return categoryGroupKey(tab, categories.some(c => c.id === id) ? id : UNCATEGORIZED_KEY);
   }
   const value = freeTextValue(tab, td);
   return value ? `v:${value.toLowerCase()}` : UNGROUPED_KEY;
@@ -439,21 +486,21 @@ export function freeTextGroupPatch(tab, value) {
 
 /**
  * `tabData` fields that file an entry under the group `key`, resolved against the
- * current entries of the tab (free-text keys need an existing member for their value).
+ * current entries of the tab (free-text keys need an existing member for their value)
+ * and the tab's live categories. Uncategorized is never a destination.
  * @param {string} tab
  * @param {string} key
  * @param {Array<object>} [entries]  Entries of the tab, used for free-text groups.
+ * @param {Array<{ id: string }>} [categories]  The tab's live categories.
  * @returns {object|null}  `null` when the key is not a valid destination.
  */
-export function indexGroupPatch(tab, key, entries = []) {
-  if (tab === "threats") return THREAT_TYPES.includes(key) ? { threatType: key } : null;
-  if (tab === "discoveries") return DISCOVERY_CATEGORIES.includes(key) ? { subCategory: key } : null;
-  if (tab === "quests") {
-    if (CLOSED_QUEST_GROUPS.includes(key)) return { questStatus: key };
-    const [status, priority] = String(key).split(":");
-    return status === "active" && QUEST_PRIORITIES.includes(priority)
-      ? { questStatus: "active", priority }
-      : null;
+export function indexGroupPatch(tab, key, entries = [], categories = defaultCategories(tab)) {
+  if (isManagedTab(tab)) {
+    if (tab === "quests" && CLOSED_QUEST_GROUPS.includes(key)) return { questStatus: key };
+    const id = groupCategoryId(tab, key);
+    if (!id || !categories.some(c => c.id === id)) return null;
+    const patch = { [MANAGED_CATEGORY_FIELDS[tab]]: id };
+    return tab === "quests" ? { questStatus: "active", ...patch } : patch;
   }
   if (!FREE_TEXT_INDEX_TABS.includes(tab)) return null;
   if (key === UNGROUPED_KEY) return freeTextGroupPatch(tab, "");
@@ -514,30 +561,31 @@ export function planEntryOrder(list, entryId, { anchorId = null, position = "aft
 
 /**
  * Group entries for the minimal Ember-style left index.
- * Fixed-list tabs keep their canonical order (enum order; quests: active main, active
- * side, completed, failed). Free-text groups follow their first entry, with the
- * ungrouped one last.
+ * Category tabs follow the order of their categories (quests: active groups, then
+ * completed and failed), with Uncategorized after the categories and only when it holds
+ * entries. Free-text groups follow their first entry, with the ungrouped one last.
  * @param {Array<object>} entries  Entries already filtered for the viewer and sorted.
  * @param {string} tab
  * @param {(key: string) => string} localize
- * @param {{ includeEmpty?: boolean }} [opts]  Add empty fixed groups as GM creation targets
- *   (closed quest groups are never added empty), and the ungrouped group of an empty free-text tab.
+ * @param {{ includeEmpty?: boolean, categories?: Array<{ id: string, label: string|null }> }} [opts]
+ *   `includeEmpty` adds empty categories as GM creation targets (never Uncategorized or closed
+ *   quests) and the ungrouped group of an empty free-text tab. `categories` is the tab's live list.
  * @returns {Array<{ key: string, label: string, count: number, items: Array<object>,
- *   closed: boolean, ungrouped: boolean }>}
+ *   closed: boolean, ungrouped: boolean, uncategorized: boolean, categoryId: string|null }>}
  */
-export function groupEntriesForIndex(entries, tab, localize = k => k, { includeEmpty = false } = {}) {
+export function groupEntriesForIndex(entries, tab, localize = k => k, { includeEmpty = false, categories = defaultCategories(tab) } = {}) {
   const map = new Map();
   for (const item of entries) {
-    const key = indexGroupKey(item, tab);
+    const key = indexGroupKey(item, tab, categories);
     if (!map.has(key)) map.set(key, { key, items: [], value: freeTextValue(tab, item.flags?.tabData) });
     map.get(key).items.push(item);
   }
 
-  const fixed = fixedGroupKeys(tab);
+  const fixed = fixedGroupKeys(tab, categories);
   let ordered;
   if (fixed) {
     ordered = fixed
-      .filter(key => map.has(key) || (includeEmpty && !CLOSED_QUEST_GROUPS.includes(key)))
+      .filter(key => map.has(key) || (includeEmpty && groupCategoryId(tab, key)))
       .map(key => map.get(key) ?? { key, items: [] });
   } else {
     ordered = [...map.values()].sort((a, b) =>
@@ -548,25 +596,32 @@ export function groupEntriesForIndex(entries, tab, localize = k => k, { includeE
 
   return ordered.map(g => ({
     key: g.key,
-    label: groupLabel(tab, g, localize),
+    label: groupLabel(tab, g, localize, categories),
     count: g.items.length,
     items: g.items,
     closed: tab === "quests" && CLOSED_QUEST_GROUPS.includes(g.key),
-    ungrouped: g.key === UNGROUPED_KEY
+    ungrouped: g.key === UNGROUPED_KEY,
+    uncategorized: isManagedTab(tab) && !groupCategoryId(tab, g.key) && !CLOSED_QUEST_GROUPS.includes(g.key),
+    categoryId: groupCategoryId(tab, g.key)
   }));
 }
 
 /**
- * Every group an entry of the tab can be moved to, in display order: all fixed groups
- * (including closed quests), or the existing free-text groups plus the ungrouped one.
+ * Every group an entry of the tab can be moved to, in display order: every category
+ * (quests: plus completed and failed), or the existing free-text groups plus the ungrouped one.
  * @param {Array<object>} entries  All entries of the tab.
  * @param {string} tab
  * @param {(key: string) => string} localize
+ * @param {Array<{ id: string, label: string|null }>} [categories]  The tab's live categories.
  * @returns {Array<{ key: string, label: string }>}
  */
-export function indexGroupDestinations(entries, tab, localize = k => k) {
-  const fixed = fixedGroupKeys(tab);
-  if (fixed) return fixed.map(key => ({ key, label: groupLabel(tab, { key }, localize) }));
+export function indexGroupDestinations(entries, tab, localize = k => k, categories = defaultCategories(tab)) {
+  const fixed = fixedGroupKeys(tab, categories);
+  if (fixed) {
+    return fixed
+      .filter(key => groupCategoryId(tab, key) || CLOSED_QUEST_GROUPS.includes(key))
+      .map(key => ({ key, label: groupLabel(tab, { key }, localize, categories) }));
+  }
   const groups = groupEntriesForIndex(entries, tab, localize).map(g => ({ key: g.key, label: g.label }));
   if (!groups.some(g => g.key === UNGROUPED_KEY)) {
     groups.push({ key: UNGROUPED_KEY, label: groupLabel(tab, { key: UNGROUPED_KEY }, localize) });
@@ -574,14 +629,14 @@ export function indexGroupDestinations(entries, tab, localize = k => k) {
   return groups;
 }
 
-function groupLabel(tab, group, localize) {
-  if (tab === "threats") return localize(`LOREKEEPER.ThreatType.${group.key}`);
-  if (tab === "discoveries") return localize(`LOREKEEPER.DiscoveryCategory.${group.key}`);
-  if (tab === "quests") {
-    const [status, priority] = group.key.split(":");
-    return priority
-      ? localize(`LOREKEEPER.Index.ActiveQuests.${priority}`)
-      : localize(`LOREKEEPER.QuestStatus.${status}`);
+function groupLabel(tab, group, localize, categories = defaultCategories(tab)) {
+  if (isManagedTab(tab)) {
+    if (tab === "quests" && CLOSED_QUEST_GROUPS.includes(group.key)) {
+      return localize(`LOREKEEPER.QuestStatus.${group.key}`);
+    }
+    const id = groupCategoryId(tab, group.key);
+    const label = (id && categoryLabel(tab, id, categories, localize)) ?? localize("LOREKEEPER.Index.Uncategorized");
+    return tab === "quests" ? localize("LOREKEEPER.Index.ActiveQuest").replace("{label}", () => label) : label;
   }
   if (group.key !== UNGROUPED_KEY) return group.value;
   return localize(tab === "characters" ? "LOREKEEPER.Groups.Unaffiliated" : "LOREKEEPER.Groups.Chronicle");
@@ -689,9 +744,10 @@ export function mergeReadMarker(stored, seen) {
  * Case-insensitive search across entry metadata and visible blocks.
  * @param {object} entryView
  * @param {string} query
+ * @param {{ extra?: string[] }} [opts]  Resolved labels shown for the entry (e.g. its category).
  * @returns {boolean}
  */
-export function matchesSearch(entryView, query) {
+export function matchesSearch(entryView, query, { extra = [] } = {}) {
   const needle = String(query ?? "").trim().toLowerCase();
   if (!needle) return true;
 
@@ -708,7 +764,8 @@ export function matchesSearch(entryView, query) {
     entryView.flags?.tabData?.giverName,
     entryView.flags?.tabData?.affiliation,
     entryView.flags?.tabData?.location,
-    ...(entryView.blocks ?? []).map(b => `${b.name} ${stripHtml(b.content)}`)
+    ...(entryView.blocks ?? []).map(b => `${b.name} ${stripHtml(b.content)}`),
+    ...extra
   ]
     .filter(Boolean)
     .join(" ")

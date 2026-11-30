@@ -1,20 +1,33 @@
 import {
   CHARACTER_DISPOSITIONS,
   CHARACTER_STATUSES,
-  DISCOVERY_CATEGORIES,
   IMAGE_MODES,
   MODULE_ID,
-  QUEST_PRIORITIES,
   QUEST_STATUSES,
-  THREAT_STATUSES,
-  THREAT_TYPES
+  THREAT_STATUSES
 } from "../constants.mjs";
-import { createEntry, getEntryById, updateEntry } from "../data/repository.mjs";
+import { CategoryGoneError, createEntry, getCategories, getEntryById, updateEntry } from "../data/repository.mjs";
 import { normalizeEntryFlags, parseTagList } from "../data/helpers.mjs";
+import { describeCategories, distinctLabels, isManagedTab, MANAGED_CATEGORY_FIELDS } from "../data/categories.mjs";
 import { localize } from "../i18n.mjs";
 import { LorekeeperEditorBase } from "./editor-base.mjs";
 
 const options = (ids, prefix) => ids.map(id => ({ id, label: localize(`${prefix}.${id}`) }));
+
+/**
+ * Options of a managed category select: the live list, plus the current value as
+ * "Uncategorized" when it is not in the list, so saving does not silently refile it.
+ * @param {string} tab
+ * @param {string} current
+ */
+function categoryOptions(tab, current) {
+  const list = describeCategories(tab, getCategories(tab), localize).map(c => ({ id: c.id, label: c.name }));
+  // An unassigned or unknown value shows as Uncategorized until the GM picks a category.
+  if (!list.some(c => c.id === current)) {
+    list.push({ id: current ?? "", label: localize("LOREKEEPER.Index.Uncategorized") });
+  }
+  return distinctLabels(list);
+}
 
 export class LorekeeperEntryEditor extends LorekeeperEditorBase {
   static DEFAULT_OPTIONS = {
@@ -28,7 +41,8 @@ export class LorekeeperEntryEditor extends LorekeeperEditorBase {
     form: {
       handler: LorekeeperEntryEditor.#onSubmit,
       submitOnChange: false,
-      closeOnSubmit: true
+      // Closed by the handler, so a save rejected for a deleted category keeps the draft open.
+      closeOnSubmit: false
     },
     actions: {
       addSubItem: LorekeeperEntryEditor.#onAddSubItem,
@@ -87,6 +101,15 @@ export class LorekeeperEntryEditor extends LorekeeperEditorBase {
     const flags = existing?.flags
       ?? normalizeEntryFlags({ tab: this.tab, tabData: this.defaults?.tabData }, this.tab);
     const values = this.#draft ?? { ...flags, name: existing?.name ?? this.defaults?.name ?? "" };
+    const field = MANAGED_CATEGORY_FIELDS[this.tab];
+    if (field && !existing && !this.#draft) {
+      // A new entry starts in the first live category; a draft keeps what the GM chose.
+      const live = getCategories(this.tab);
+      if (!live.some(c => c.id === values.tabData[field])) {
+        values.tabData = { ...values.tabData, [field]: live[0]?.id };
+      }
+    }
+    const categories = field ? categoryOptions(this.tab, values.tabData[field]) : [];
     const imageOverridden = Boolean(existing?.effectiveImage && existing.effectiveImage !== flags.image);
 
     return {
@@ -113,10 +136,10 @@ export class LorekeeperEntryEditor extends LorekeeperEditorBase {
       isThreat: this.tab === "threats",
       isCharacter: this.tab === "characters",
       imageModes: options(IMAGE_MODES, "LOREKEEPER.ImageMode"),
-      questPriorities: options(QUEST_PRIORITIES, "LOREKEEPER.QuestPriority"),
+      questPriorities: categories,
       questStatuses: options(QUEST_STATUSES, "LOREKEEPER.QuestStatus"),
-      discoveryCategories: options(DISCOVERY_CATEGORIES, "LOREKEEPER.DiscoveryCategory"),
-      threatTypes: options(THREAT_TYPES, "LOREKEEPER.ThreatType"),
+      discoveryCategories: categories,
+      threatTypes: categories,
       threatStatuses: options(THREAT_STATUSES, "LOREKEEPER.ThreatStatus"),
       characterStatuses: options(CHARACTER_STATUSES, "LOREKEEPER.CharacterStatus"),
       characterDispositions: options(CHARACTER_DISPOSITIONS, "LOREKEEPER.Disposition")
@@ -130,6 +153,21 @@ export class LorekeeperEntryEditor extends LorekeeperEditorBase {
     this.#syncSubItemsFromDom();
     const formData = new foundry.applications.ux.FormDataExtended(this.element);
     this.#base = foundry.utils.deepClone(this.#readForm(formData.object));
+  }
+
+  /** Re-render after the tab's categories changed, keeping every unsaved field. */
+  refreshCategories() {
+    if (!this.rendered || !isManagedTab(this.tab)) return;
+    this.#captureDraft();
+    // An untouched select follows the entry (a delete may have moved it to another category).
+    const field = MANAGED_CATEGORY_FIELDS[this.tab];
+    const stored = this.entryId ? getEntryById(this.entryId)?.flags.tabData[field] : undefined;
+    if (stored !== undefined && this.#draft.tabData?.[field] === this.#base?.tabData?.[field]) {
+      this.#draft.tabData[field] = stored;
+      // A new object: a save already queued keeps the baseline it was submitted with.
+      this.#base = { ...this.#base, tabData: { ...this.#base.tabData, [field]: stored } };
+    }
+    this.render();
   }
 
   /** Keep every unsaved field when the form re-renders to add or remove a sub-item. */
@@ -230,9 +268,18 @@ export class LorekeeperEntryEditor extends LorekeeperEditorBase {
   static async #onSubmit(_ev, _form, formData) {
     this.#syncSubItemsFromDom();
     const payload = this.#readForm(formData.object);
-    const doc = this.entryId
-      ? await updateEntry(this.entryId, payload, { base: this.#base })
-      : await createEntry(this.tab, payload);
+    let doc;
+    try {
+      doc = this.entryId
+        ? await updateEntry(this.entryId, payload, { base: this.#base })
+        : await createEntry(this.tab, payload);
+    } catch (err) {
+      if (!(err instanceof CategoryGoneError)) throw err;
+      ui.notifications.warn(localize("LOREKEEPER.Categories.Errors.gone"));
+      this.refreshCategories();
+      return;
+    }
     if (doc) this.onSaved?.(doc);
+    await this.close();
   }
 }

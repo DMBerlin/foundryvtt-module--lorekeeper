@@ -2,8 +2,13 @@
   <div class="lk-index-scroll">
     <div class="lk-index-rule">
       <span class="lk-index-rule-label">{{ruleLabel}}</span>
+      {{#if canManageCategories}}
+        <button type="button" class="lk-ghost-btn lk-index-rule-btn" data-action="manageCategories" aria-label="{{lkLocalize 'LOREKEEPER.Index.ManageCategories'}}" data-tooltip>
+          <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+        </button>
+      {{/if}}
       {{#if canNewGroup}}
-        <button type="button" class="lk-ghost-btn lk-index-rule-btn" data-action="newGroup" aria-label="{{lkLocalize 'LOREKEEPER.Index.NewGroup'}}" data-tooltip>
+        <button type="button" class="lk-ghost-btn lk-index-rule-btn" data-action="newGroup" aria-label="{{newGroupLabel}}" data-tooltip>
           <i class="fa-solid fa-folder-plus" aria-hidden="true"></i>
         </button>
       {{/if}}
@@ -11,7 +16,7 @@
 
     {{#if hasGroups}}
       {{#each groups}}
-        <section class="lk-index-group {{#if closed}}is-closed{{/if}} {{#unless count}}is-empty{{/unless}}" data-group-key="{{key}}" aria-label="{{label}}">
+        <section class="lk-index-group {{#if closed}}is-closed{{/if}} {{#unless count}}is-empty{{/unless}}" data-group-key="{{key}}"{{#if dropOnlySelf}} data-drop-only="self"{{/if}} aria-label="{{label}}">
           <div class="lk-index-group-head">
             <span class="lk-index-group-title" data-tooltip="{{label}}">{{label}}</span>
             <span class="lk-index-group-tail">

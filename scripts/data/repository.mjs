@@ -5,8 +5,22 @@ import {
   OBJECTIVE_STATUSES,
   READ_FLAG,
   ROOT_FOLDER_NAME,
+  SETTINGS,
   TABS
 } from "../constants.mjs";
+import {
+  addCategory,
+  categoryLabel,
+  isManagedTab,
+  MANAGED_CATEGORY_FIELDS,
+  MANAGED_CATEGORY_TABS,
+  moveCategory,
+  normalizeCategoryList,
+  removeCategory,
+  renameCategory,
+  resetCategoryLabel,
+  validateCategoryDeletion
+} from "./categories.mjs";
 import {
   advanceRevision,
   FREE_TEXT_INDEX_TABS,
@@ -183,8 +197,167 @@ export function getEntries({ tab, search = "", asPlayer = false } = {}) {
       && (!tab || doc.flags[MODULE_ID].tab === tab))
     .map(doc => toEntryView(doc, ctx));
 
-  if (search) views = views.filter(v => matchesSearch(v, search));
+  if (search) {
+    const lists = new Map();
+    const listOf = t => lists.get(t) ?? lists.set(t, getCategories(t)).get(t);
+    views = views.filter(v => {
+      const t = v.flags.tab;
+      const label = isManagedTab(t)
+        ? categoryLabel(t, v.flags.tabData[MANAGED_CATEGORY_FIELDS[t]], listOf(t), localize)
+        : null;
+      return matchesSearch(v, search, { extra: label ? [label] : [] });
+    });
+  }
   return tab ? sortEntries(views, tab) : views;
+}
+
+/**
+ * The live categories of a managed tab (Trunk 6.6), stored in a hidden world setting.
+ * @param {string} tab
+ * @returns {import("./categories.mjs").Category[]}  Empty on free-text tabs.
+ */
+export function getCategories(tab) {
+  if (!isManagedTab(tab)) return [];
+  let stored = null;
+  try {
+    stored = game.settings.get(MODULE_ID, SETTINGS.CATEGORIES[tab]);
+  } catch {
+    // Not registered yet (early hooks): the stock list applies.
+  }
+  return normalizeCategoryList(tab, stored?.list);
+}
+
+/**
+ * How many entries of a managed tab use each category, counting hidden entries and
+ * closed quests. Values missing from the list are counted under `null`.
+ * @param {string} tab
+ * @returns {Map<string|null, number>}
+ */
+export function countCategoryUsage(tab) {
+  const counts = new Map();
+  if (!isManagedTab(tab)) return counts;
+  const ids = new Set(getCategories(tab).map(c => c.id));
+  for (const doc of categoryMembers(tab)) {
+    const id = categoryOf(doc, tab);
+    const key = ids.has(id) ? id : null;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Every codex entry of a tab, hidden ones included. */
+function categoryMembers(tab) {
+  return game.journal.filter(doc => isCodexJournal(doc) && doc.flags[MODULE_ID].tab === tab);
+}
+
+/** The category an entry is filed under, read the way the index reads it. */
+function categoryOf(doc, tab) {
+  return normalizeEntryFlags(doc.flags[MODULE_ID] ?? {}, tab).tabData[MANAGED_CATEGORY_FIELDS[tab]];
+}
+
+/**
+ * Apply a pure list operation to the live categories of a tab and store the result.
+ * Runs in the tab's category queue and reads the setting inside it, so every edit
+ * starts from the latest list and is checked against it again.
+ * @param {string} tab
+ * @param {(list: import("./categories.mjs").Category[]) => { list?: Array, error?: string }} op
+ */
+async function editCategories(tab, op) {
+  if (!game.user?.isGM || !isManagedTab(tab)) return { error: "forbidden" };
+  return withEntryLock(`categories:${tab}`, () => commitCategories(tab, op));
+}
+
+async function commitCategories(tab, op) {
+  const result = op(getCategories(tab));
+  if (result.error || !result.list) return result;
+  await game.settings.set(MODULE_ID, SETTINGS.CATEGORIES[tab], { list: result.list });
+  return result;
+}
+
+/**
+ * Add a category at the end of a tab's list (GM only).
+ * @param {string} tab
+ * @param {string} label
+ * @returns {Promise<{ category?: object, error?: string }>}
+ */
+export function createCategory(tab, label) {
+  return editCategories(tab, list => addCategory(tab, list, { id: foundry.utils.randomID(), label }, localize));
+}
+
+/**
+ * Rename a category (GM only). Edits the list only: entries keep the id.
+ * @param {string} tab
+ * @param {string} id
+ * @param {string} label
+ * @param {{ expected?: string }} [opts]  Displayed name when the prompt opened.
+ */
+export function renameCategoryOf(tab, id, label, { expected } = {}) {
+  return editCategories(tab, list => {
+    // The name the GM saw when the prompt opened: a rename made meanwhile wins.
+    if (expected !== undefined && categoryLabel(tab, id, list, localize) !== expected) return { error: "stale" };
+    return renameCategory(tab, list, id, label, localize);
+  });
+}
+
+/**
+ * Give a renamed built-in its translated name back (GM only).
+ * @param {string} tab
+ * @param {string} id
+ */
+export function resetCategoryOf(tab, id) {
+  return editCategories(tab, list => resetCategoryLabel(tab, list, id, localize));
+}
+
+/**
+ * Move a category one step in display order (GM only).
+ * @param {string} tab
+ * @param {string} id
+ * @param {"up"|"down"} direction
+ */
+export function moveCategoryOf(tab, id, direction) {
+  return editCategories(tab, list => moveCategory(list, id, direction));
+}
+
+/**
+ * Delete a category (GM only). Entries using it (hidden ones and closed quests included)
+ * are first moved to `targetId`, patching only the category field: sort, ownership,
+ * reveal revisions, read state and quest status stay as they are, and nothing is announced.
+ * The category is removed only once no entry points to it, so a partial failure keeps it
+ * and can be retried.
+ * @param {string} tab
+ * @param {string} id
+ * @param {string|null} [targetId]  Required when the category is in use.
+ * @returns {Promise<{ moved?: number, remaining?: number, error?: string }>}
+ */
+export async function deleteCategoryOf(tab, id, targetId = null) {
+  if (!game.user?.isGM || !isManagedTab(tab)) return { error: "forbidden" };
+  // Moves file entries under the tab lock, so none can land in the category mid-delete.
+  return withEntryLock(`tab:${tab}`, () => withEntryLock(`categories:${tab}`, async () => {
+    const field = MANAGED_CATEGORY_FIELDS[tab];
+    const users = () => categoryMembers(tab).filter(doc => categoryOf(doc, tab) === id);
+    const refs = users();
+    const error = validateCategoryDeletion(getCategories(tab), id, targetId, refs.length > 0);
+    if (error) return { error };
+
+    const results = await Promise.allSettled(refs.map(ref => withEntryLock(ref.id, async () => {
+      const doc = game.journal.get(ref.id);
+      if (!doc || categoryOf(doc, tab) !== id) return false;
+      await doc.update({ [`flags.${MODULE_ID}.tabData.${field}`]: targetId });
+      return true;
+    })));
+    const moved = results.filter(r => r.status === "fulfilled" && r.value).length;
+    for (const r of results) {
+      if (r.status === "rejected") console.error(`${MODULE_ID} | Failed to move an entry out of category ${id}`, r.reason);
+    }
+
+    const remaining = users().length;
+    if (remaining) return { error: "partial", moved, remaining };
+    // Another GM may have removed the destination while entries moved: keep the source then.
+    const result = await commitCategories(tab, list => (targetId && !list.some(c => c.id === targetId)
+      ? { error: "missing" }
+      : removeCategory(list, id)));
+    return { ...result, moved };
+  }));
 }
 
 /**
@@ -261,8 +434,32 @@ export async function dropLegacyReadState() {
  */
 export async function createEntry(tab, data) {
   if (!game.user?.isGM) throw new Error("Only GMs can create Lorekeeper entries.");
+  // Managed tabs create under the tab lock, so a category delete cannot miss the new entry.
+  if (isManagedTab(tab)) return withEntryLock(`tab:${tab}`, () => writeNewEntry(tab, data));
+  return writeNewEntry(tab, data);
+}
+
+/**
+ * Thrown when a create or edit assigns a category deleted meanwhile; the caller keeps
+ * its draft and asks for another one.
+ */
+export class CategoryGoneError extends Error {
+  constructor() {
+    super("The chosen category no longer exists.");
+    this.name = "CategoryGoneError";
+  }
+}
+
+async function writeNewEntry(tab, data) {
   const { tabs } = await ensureFolders();
   const flags = normalizeEntryFlags({ ...data, tab }, tab);
+  // Without a category, a new entry goes under the first live one; a chosen one must still exist.
+  if (isManagedTab(tab)) {
+    const field = MANAGED_CATEGORY_FIELDS[tab];
+    const list = getCategories(tab);
+    if (!flags.tabData[field]) flags.tabData[field] = list[0].id;
+    else if (!list.some(c => c.id === flags.tabData[field])) throw new CategoryGoneError();
+  }
 
   const existing = getEntries({ tab });
   const maxSort = existing.reduce((m, e) => Math.max(m, e.sort), 0);
@@ -286,7 +483,7 @@ export async function createEntry(tab, data) {
  * @param {string} groupKey
  */
 export function resolveGroupPatch(tab, groupKey) {
-  return indexGroupPatch(tab, groupKey, getEntries({ tab }));
+  return indexGroupPatch(tab, groupKey, getEntries({ tab }), getCategories(tab));
 }
 
 /**
@@ -298,6 +495,11 @@ export function resolveGroupPatch(tab, groupKey) {
  */
 export async function updateEntry(entryId, data, { base } = {}) {
   if (!game.user?.isGM) throw new Error("Only GMs can update Lorekeeper entries.");
+  const tab = game.journal.get(entryId)?.flags?.[MODULE_ID]?.tab;
+  // Same order as moves and category deletes: tab lock, then entry lock.
+  if (isManagedTab(tab)) {
+    return withEntryLock(`tab:${tab}`, () => withEntryLock(entryId, () => writeEntry(entryId, data, base)));
+  }
   return withEntryLock(entryId, () => writeEntry(entryId, data, base));
 }
 
@@ -311,6 +513,13 @@ async function writeEntry(entryId, data, base) {
   delete merged.lastRevealedAt;
   delete merged.entryRevealedAt;
   delete merged.name;
+  // An editor can only assign a live category; an unknown id it merely kept stays as stored.
+  const field = MANAGED_CATEGORY_FIELDS[current.tab];
+  if (field) {
+    const stored = normalizeEntryFlags(current, current.tab).tabData[field];
+    const next = merged.tabData[field];
+    if (next !== stored && !getCategories(current.tab).some(c => c.id === next)) throw new CategoryGoneError();
+  }
 
   return doc.update({
     name: String(edit.name ?? doc.name).trim() || doc.name,
@@ -341,6 +550,17 @@ const entryLocks = new Map();
  * @param {() => Promise<T>} task
  * @returns {Promise<T>}
  */
+/**
+ * Run a task holding every managed tab's lock, taken in a fixed order (bulk writes such
+ * as the demo seed, so a category delete cannot interleave).
+ * @template T
+ * @param {() => Promise<T>} task
+ * @returns {Promise<T>}
+ */
+export function withManagedTabLocks(task) {
+  return MANAGED_CATEGORY_TABS.reduceRight((inner, tab) => () => withEntryLock(`tab:${tab}`, inner), task)();
+}
+
 function withEntryLock(entryId, task) {
   const previous = entryLocks.get(entryId) ?? Promise.resolve();
   const run = previous.catch(() => {}).then(task);
@@ -431,27 +651,29 @@ async function writeMove(entryId, tab, { groupKey, anchorId = null, position = "
   const doc = game.journal.get(entryId);
   if (!doc || !isCodexJournal(doc) || doc.flags[MODULE_ID].tab !== tab) return false;
   const list = getEntries({ tab });
+  const categories = getCategories(tab);
+  const keyOf = entry => indexGroupKey(entry, tab, categories);
 
   let flags = null;
   // Already filed there: only reorder (never rewrite the member's own spelling).
-  if (groupKey != null && groupKey !== indexGroupKey({ flags: doc.flags[MODULE_ID] }, tab)) {
-    const patch = indexGroupPatch(tab, groupKey, list);
+  if (groupKey != null && groupKey !== keyOf({ flags: doc.flags[MODULE_ID] })) {
+    const patch = indexGroupPatch(tab, groupKey, list, categories);
     if (!patch) return false;
     flags = filedFlags(doc, patch);
   }
 
   // Validate the anchor inside the queue: it must still sit in the group the entry is
   // filed under after the move, else the entry lands at the end of that group.
-  const targetKey = indexGroupKey({ flags: flags ?? doc.flags[MODULE_ID] }, tab);
+  const targetKey = keyOf({ flags: flags ?? doc.flags[MODULE_ID] });
   const anchor = list.find(e => e.id === anchorId);
-  if (!anchor || indexGroupKey(anchor, tab) !== targetKey) {
+  if (!anchor || keyOf(anchor) !== targetKey) {
     if (!flags) anchorId = null;
     else {
-      anchorId = list.filter(e => e.id !== entryId && indexGroupKey(e, tab) === targetKey).at(-1)?.id ?? null;
+      anchorId = list.filter(e => e.id !== entryId && keyOf(e) === targetKey).at(-1)?.id ?? null;
       position = "after";
     }
   }
-  const order = planEntryOrder(list, entryId, { anchorId, position, keyOf: e => indexGroupKey(e, tab) });
+  const order = planEntryOrder(list, entryId, { anchorId, position, keyOf });
   const updates = order
     ? order.map((id, i) => ({ _id: id, sort: (i + 1) * 100 }))
     : [];
