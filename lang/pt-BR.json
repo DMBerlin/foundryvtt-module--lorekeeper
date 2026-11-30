@@ -229,7 +229,6 @@
       "MergeGroups": "Já existe um grupo chamado <strong>{target}</strong>. Mover todas as entradas de <strong>{group}</strong> para ele?",
       "EditorBusy": "Já há uma entrada nova não salva aberta. Salve ou feche-a antes; o nome digitado foi mantido.",
       "Uncategorized": "Sem categoria",
-      "ActiveQuest": "Ativas · {label}",
       "ManageCategories": "Gerenciar categorias…",
       "NewCategory": "Nova categoria",
       "FirstEntryOptional": "Primeira entrada (opcional)",

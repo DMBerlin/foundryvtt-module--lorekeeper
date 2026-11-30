@@ -147,9 +147,8 @@ test("groupEntriesForIndex keeps canonical order and adds empty GM targets excep
   const gm = groupEntriesForIndex(quests, "quests", k => k, { includeEmpty: true });
   assert.deepEqual(gm.map(g => g.key), ["active:main", "active:side", "failed"]);
   assert.deepEqual(gm.map(g => g.closed), [false, false, true]);
-  assert.equal(gm[0].label, "LOREKEEPER.Index.ActiveQuest");
-  const labels = { "LOREKEEPER.Index.ActiveQuest": "Active · {label}", "LOREKEEPER.QuestPriority.main": "Main" };
-  assert.equal(groupEntriesForIndex([], "quests", k => labels[k] ?? k, { includeEmpty: true })[0].label, "Active · Main");
+  const labels = { "LOREKEEPER.QuestPriority.main": "Main" };
+  assert.equal(groupEntriesForIndex([], "quests", k => labels[k] ?? k, { includeEmpty: true })[0].label, "Main");
 
   const threats = groupEntriesForIndex([], "threats", k => k, { includeEmpty: true });
   assert.deepEqual(threats.map(g => g.key), [...THREAT_TYPES]);
@@ -570,8 +569,7 @@ test("custom quest priorities group active quests and patch status back to activ
   assert.equal(indexGroupKey(entry, "quests", categories), "completed");
   assert.equal(indexGroupKey({ flags: { tabData: { priority: "urgent" } } }, "quests", categories), "active:urgent");
   assert.deepEqual(indexGroupPatch("quests", "active:urgent", [], categories), { questStatus: "active", priority: "urgent" });
-  const fmt = k => (k === "LOREKEEPER.Index.ActiveQuest" ? "Active · {label}" : k);
-  assert.equal(groupEntriesForIndex([], "quests", fmt, { includeEmpty: true, categories })[0].label, "Active · Urgent");
+  assert.equal(groupEntriesForIndex([], "quests", k => k, { includeEmpty: true, categories })[0].label, "Urgent");
 });
 
 test("matchesSearch also matches extra terms such as the category label", () => {

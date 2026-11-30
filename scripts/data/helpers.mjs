@@ -635,8 +635,8 @@ function groupLabel(tab, group, localize, categories = defaultCategories(tab)) {
       return localize(`LOREKEEPER.QuestStatus.${group.key}`);
     }
     const id = groupCategoryId(tab, group.key);
-    const label = (id && categoryLabel(tab, id, categories, localize)) ?? localize("LOREKEEPER.Index.Uncategorized");
-    return tab === "quests" ? localize("LOREKEEPER.Index.ActiveQuest").replace("{label}", () => label) : label;
+    // Active quests need no prefix: closed ones have their own Completed/Failed headings.
+    return (id && categoryLabel(tab, id, categories, localize)) ?? localize("LOREKEEPER.Index.Uncategorized");
   }
   if (group.key !== UNGROUPED_KEY) return group.value;
   return localize(tab === "characters" ? "LOREKEEPER.Groups.Unaffiliated" : "LOREKEEPER.Groups.Chronicle");

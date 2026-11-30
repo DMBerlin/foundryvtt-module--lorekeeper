@@ -229,7 +229,6 @@
       "MergeGroups": "A group named <strong>{target}</strong> already exists. Move every entry of <strong>{group}</strong> into it?",
       "EditorBusy": "An unsaved new entry is already open. Save or close it first; your typed name was kept.",
       "Uncategorized": "Uncategorized",
-      "ActiveQuest": "Active · {label}",
       "ManageCategories": "Manage categories…",
       "NewCategory": "New category",
       "FirstEntryOptional": "First entry (optional)",
