@@ -2,10 +2,13 @@ import { MODULE_ID } from "../constants.mjs";
 import { CATEGORY_DIALOG_CLASS, describeCategories, distinctLabels, isManagedTab } from "../data/categories.mjs";
 import {
   countCategoryUsage,
+  countUncategorized,
   createCategory,
   deleteCategoryOf,
   getCategories,
+  getCategoryAxis,
   moveCategoryOf,
+  renameCategoryAxis,
   renameCategoryOf,
   resetCategoryOf
 } from "../data/repository.mjs";
@@ -28,15 +31,18 @@ export function notifyCategoryError(result) {
   return true;
 }
 
-/** Ask for a category name in a small dialog; `null` when cancelled or blank. */
-export async function promptCategoryName({ title, value = "", label, hint = "" }) {
+/**
+ * Ask for a name in a small dialog; `null` when cancelled (or blank, when `required`).
+ * With `required: false`, a blank answer comes back as "".
+ */
+export async function promptCategoryName({ title, value = "", label, hint = "", required = true, maxLength = 80 }) {
   const escape = foundry.utils.escapeHTML;
   const name = await foundry.applications.api.DialogV2.prompt({
     classes: [CATEGORY_DIALOG_CLASS],
     window: { title },
     content: `<div class="form-group">
       <label for="lorekeeper-category-name">${escape(label)}</label>
-      <input id="lorekeeper-category-name" type="text" name="label" value="${escape(value)}" maxlength="80" required autofocus />
+      <input id="lorekeeper-category-name" type="text" name="label" value="${escape(value)}" maxlength="${maxLength}"${required ? " required" : ""} autofocus />
     </div>${hint ? `<p class="hint">${escape(hint)}</p>` : ""}`,
     ok: {
       label: localize("LOREKEEPER.Categories.Save"),
@@ -44,12 +50,13 @@ export async function promptCategoryName({ title, value = "", label, hint = "" }
     },
     rejectClose: false
   });
-  return name || null;
+  return required ? (name || null) : name;
 }
 
 /**
- * GM window listing a managed tab's categories (Trunk 6.6): add, rename, reset a renamed
- * built-in, reorder, and delete (moving entries that use it to another category first).
+ * GM window listing a tab's categories (Trunk 6.6): name what the tab groups by, add,
+ * rename, reset a renamed built-in, reorder, and delete (moving entries that use it to
+ * another category, or to none, first).
  */
 export class LorekeeperCategoryManager extends LorekeeperEditorBase {
   static DEFAULT_OPTIONS = {
@@ -63,7 +70,9 @@ export class LorekeeperCategoryManager extends LorekeeperEditorBase {
       resetCategory: LorekeeperCategoryManager.#onReset,
       moveCategoryUp: LorekeeperCategoryManager.#onMoveUp,
       moveCategoryDown: LorekeeperCategoryManager.#onMoveDown,
-      deleteCategory: LorekeeperCategoryManager.#onDelete
+      deleteCategory: LorekeeperCategoryManager.#onDelete,
+      renameAxis: LorekeeperCategoryManager.#onRenameAxis,
+      resetAxis: LorekeeperCategoryManager.#onResetAxis
     }
   };
 
@@ -83,6 +92,9 @@ export class LorekeeperCategoryManager extends LorekeeperEditorBase {
   /** @inheritDoc */
   _onRender(context, options) {
     super._onRender(context, options);
+    // The title names the axis, which the GM can rename while this window is open.
+    const title = this.window?.title;
+    if (title && title.textContent !== this.title) title.textContent = this.title;
     // Preview may have started while this window was still loading, before closeAll could see it.
     if (foundry.applications.instances.get("lorekeeper-codex")?.playerPreview) this.close();
   }
@@ -110,19 +122,29 @@ export class LorekeeperCategoryManager extends LorekeeperEditorBase {
   }
 
   get title() {
-    return format("LOREKEEPER.Categories.Title", { tab: localize(`LOREKEEPER.Tabs.${this.tab}`) });
+    return format("LOREKEEPER.Categories.Title", {
+      axis: getCategoryAxis(this.tab).name,
+      tab: localize(`LOREKEEPER.Tabs.${this.tab}`)
+    });
   }
 
   async _prepareContext() {
     const counts = countCategoryUsage(this.tab);
     const rows = describeCategories(this.tab, getCategories(this.tab), localize);
+    const axis = getCategoryAxis(this.tab);
+    const uncategorized = countUncategorized(this.tab);
+    const tabName = localize(`LOREKEEPER.Tabs.${this.tab}`);
     return {
       tab: this.tab,
-      intro: localize(`LOREKEEPER.Categories.Intro.${this.tab}`),
+      intro: format(this.tab === "quests" ? "LOREKEEPER.Categories.IntroQuests" : "LOREKEEPER.Categories.Intro", { tab: tabName }),
+      axisName: axis.name,
+      axisCustom: Boolean(axis.custom),
+      axisRenameLabel: format("LOREKEEPER.Categories.RenameAxisOf", { tab: tabName }),
+      axisResetLabel: localize("LOREKEEPER.Categories.ResetAxis"),
       busy: this.#busy,
-      canDelete: rows.length > 1,
-      uncategorized: counts.get(null) ?? 0,
-      uncategorizedLabel: format("LOREKEEPER.Categories.UncategorizedCount", { count: counts.get(null) ?? 0 }),
+      empty: !rows.length,
+      uncategorized,
+      uncategorizedLabel: format("LOREKEEPER.Categories.UncategorizedCount", { count: uncategorized, group: axis.none }),
       rows: rows.map((c, i) => ({
         ...c,
         count: counts.get(c.id) ?? 0,
@@ -158,10 +180,28 @@ export class LorekeeperCategoryManager extends LorekeeperEditorBase {
     return describeCategories(this.tab, getCategories(this.tab), localize).find(c => c.id === id)?.name ?? "";
   }
 
+  static async #onRenameAxis() {
+    const axis = getCategoryAxis(this.tab);
+    const name = await promptCategoryName({
+      title: format("LOREKEEPER.Categories.RenameAxisOf", { tab: localize(`LOREKEEPER.Tabs.${this.tab}`) }),
+      label: localize("LOREKEEPER.Categories.AxisName"),
+      value: axis.name,
+      hint: format("LOREKEEPER.Categories.AxisHint", { default: localize(`LOREKEEPER.Index.GroupName.${this.tab}`) }),
+      required: false,
+      maxLength: 40
+    });
+    if (name === null || name === axis.name) return;
+    await this.#run(() => renameCategoryAxis(this.tab, name));
+  }
+
+  static async #onResetAxis() {
+    await this.#run(() => renameCategoryAxis(this.tab, ""));
+  }
+
   static async #onAdd() {
     const label = await promptCategoryName({
       title: localize("LOREKEEPER.Categories.Add"),
-      label: localize(`LOREKEEPER.Index.GroupName.${this.tab}`),
+      label: getCategoryAxis(this.tab).name,
       hint: localize("LOREKEEPER.Categories.VisibleHint")
     });
     if (label) await this.#run(() => createCategory(this.tab, label));
@@ -173,7 +213,7 @@ export class LorekeeperCategoryManager extends LorekeeperEditorBase {
     if (!current) return;
     const label = await promptCategoryName({
       title: format("LOREKEEPER.Categories.RenameOf", { name: current }),
-      label: localize(`LOREKEEPER.Index.GroupName.${this.tab}`),
+      label: getCategoryAxis(this.tab).name,
       value: current,
       hint: localize("LOREKEEPER.Categories.RenameHint")
     });
@@ -210,20 +250,17 @@ export class LorekeeperCategoryManager extends LorekeeperEditorBase {
 
   /**
    * Confirm deleting a category. An unused one asks for a plain confirmation; one in use
-   * asks where its entries go.
+   * asks where its entries go: another category, or none ("").
    * @param {string} tab
    * @param {string} id
-   * @returns {Promise<string|null|undefined>}  The destination id, `null` when unused, `undefined` when cancelled.
+   * @returns {Promise<string|null|undefined>}  The destination id ("" for none), `null` when
+   *   unused, `undefined` when cancelled.
    */
   static async confirmDelete(tab, id) {
     const escape = foundry.utils.escapeHTML;
     const list = describeCategories(tab, getCategories(tab), localize);
     const category = list.find(c => c.id === id);
     if (!category) return undefined;
-    if (list.length <= 1) {
-      notifyCategoryError({ error: "lastCategory" });
-      return undefined;
-    }
     const count = countCategoryUsage(tab).get(id) ?? 0;
     const title = format("LOREKEEPER.Categories.DeleteOf", { name: category.name });
     if (!count) {
@@ -235,7 +272,9 @@ export class LorekeeperCategoryManager extends LorekeeperEditorBase {
       });
       return ok ? null : undefined;
     }
-    const options = distinctLabels(list.filter(c => c.id !== id).map(c => ({ id: c.id, label: c.name })))
+    const choices = [...list.filter(c => c.id !== id).map(c => ({ id: c.id, label: c.name })),
+      { id: "", label: getCategoryAxis(tab).none }];
+    const options = distinctLabels(choices)
       .map(c => `<option value="${escape(c.id)}">${escape(c.label)}</option>`).join("");
     const targetId = await foundry.applications.api.DialogV2.prompt({
       classes: [CATEGORY_DIALOG_CLASS],
@@ -251,6 +290,6 @@ export class LorekeeperCategoryManager extends LorekeeperEditorBase {
       },
       rejectClose: false
     });
-    return targetId || undefined;
+    return typeof targetId === "string" ? targetId : undefined;
   }
 }

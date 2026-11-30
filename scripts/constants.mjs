@@ -81,9 +81,11 @@ export const SETTINGS = Object.freeze({
   DISCOVERY_SOUND: "discoverySound",
   /** Hidden world settings holding each managed tab's categories (Trunk 6.6). */
   CATEGORIES: Object.freeze({
-    threats: "categoriesThreats",
+    journal: "categoriesJournal",
+    quests: "categoriesQuests",
     discoveries: "categoriesDiscoveries",
-    quests: "categoriesQuests"
+    threats: "categoriesThreats",
+    characters: "categoriesCharacters"
   })
 });
 

@@ -180,7 +180,7 @@ export function normalizeTabData(tab, raw = {}) {
     case "journal": {
       const session = Math.trunc(Number(src.sessionNumber));
       return {
-        act: text(src.act),
+        act: categoryValue(src.act),
         chapter: text(src.chapter),
         sessionNumber: Number.isFinite(session) && session > 0 ? session : base.sessionNumber,
         inGameDate: text(src.inGameDate)
@@ -204,7 +204,7 @@ export function normalizeTabData(tab, raw = {}) {
     case "characters":
       return {
         disposition: pick(src.disposition, CHARACTER_DISPOSITIONS, base.disposition),
-        affiliation: text(src.affiliation),
+        affiliation: categoryValue(src.affiliation),
         location: text(src.location)
       };
     default:
@@ -393,10 +393,6 @@ export function sortEntries(entries, tab) {
   });
 }
 
-/** Key of the group holding entries without a value on free-text tabs. */
-export const UNGROUPED_KEY = "none";
-/** Tabs whose groups come from a GM-typed value (renamable, "New group"). */
-export const FREE_TEXT_INDEX_TABS = Object.freeze(["journal", "characters"]);
 /** Quest groups that close a quest: moving into them asks for confirmation, creating in them is not offered. */
 export const CLOSED_QUEST_GROUPS = Object.freeze(["completed", "failed"]);
 export { UNCATEGORIZED_KEY };
@@ -404,21 +400,20 @@ export { UNCATEGORIZED_KEY };
 const ACTIVE_PREFIX = "active:";
 
 /**
- * Canonical group keys of category tabs, in display order: the tab's categories (quests:
- * as active groups), then Uncategorized, then closed quests.
+ * Group keys of a tab, in display order: its categories (quests: as active groups),
+ * then the "No category" group, then closed quests.
  * @param {string} tab
  * @param {Array<{ id: string }>} categories
- * @returns {string[]|null}  `null` on free-text tabs.
+ * @returns {string[]}
  */
 function fixedGroupKeys(tab, categories) {
-  if (!isManagedTab(tab)) return null;
-  const ids = [...categories.map(c => c.id), UNCATEGORIZED_KEY];
-  if (tab === "quests") return [...ids.map(id => `${ACTIVE_PREFIX}${id}`), ...CLOSED_QUEST_GROUPS];
-  return ids;
+  if (!isManagedTab(tab)) return [];
+  const keys = [...categories.map(c => c.id), UNCATEGORIZED_KEY].map(id => categoryGroupKey(tab, id));
+  return tab === "quests" ? [...keys, ...CLOSED_QUEST_GROUPS] : keys;
 }
 
 /**
- * The category id behind a group key, or `null` (Uncategorized, closed quests, free text).
+ * The category id behind a group key, or `null` ("No category", closed quests).
  * @param {string} tab
  * @param {string} key
  * @returns {string|null}
@@ -432,7 +427,7 @@ export function groupCategoryId(tab, key) {
 }
 
 /**
- * Index group key filing an entry under a category.
+ * Index group key filing an entry under a category (or `UNCATEGORIZED_KEY`).
  * @param {string} tab
  * @param {string} id
  */
@@ -440,16 +435,19 @@ export function categoryGroupKey(tab, id) {
   return tab === "quests" ? `${ACTIVE_PREFIX}${id}` : id;
 }
 
-/** Free-text value an entry is filed under (journal: act, else chapter). */
-function freeTextValue(tab, tabData = {}) {
-  if (tab === "characters") return text(tabData.affiliation);
-  return text(tabData.act) || text(tabData.chapter);
+/**
+ * Whether a group key is the "No category" group of a tab (quests: active ones only).
+ * @param {string} tab
+ * @param {string} key
+ */
+export function isUncategorizedKey(tab, key) {
+  return key === categoryGroupKey(tab, UNCATEGORIZED_KEY);
 }
 
 /**
  * Stable key of the index group an entry belongs to. Keys never come from rendered
- * labels: free-text values are prefixed (`v:`), so a literal "Unaffiliated" is not
- * the empty group. A category missing from the tab's list files under Uncategorized.
+ * labels. An entry without a category, or with one missing from the tab's list, files
+ * under "No category".
  * @param {{ flags?: { tabData?: object } }} entry
  * @param {string} tab
  * @param {Array<{ id: string }>} [categories]  The tab's live categories.
@@ -457,71 +455,29 @@ function freeTextValue(tab, tabData = {}) {
  */
 export function indexGroupKey(entry, tab, categories = defaultCategories(tab)) {
   const td = entry?.flags?.tabData ?? {};
-  if (isManagedTab(tab)) {
-    if (tab === "quests") {
-      const status = pick(td.questStatus, QUEST_STATUSES, QUEST_STATUSES[0]);
-      if (status !== "active") return status;
-    }
-    const id = categoryValue(td[MANAGED_CATEGORY_FIELDS[tab]]);
-    return categoryGroupKey(tab, categories.some(c => c.id === id) ? id : UNCATEGORIZED_KEY);
+  if (tab === "quests") {
+    const status = pick(td.questStatus, QUEST_STATUSES, QUEST_STATUSES[0]);
+    if (status !== "active") return status;
   }
-  const value = freeTextValue(tab, td);
-  return value ? `v:${value.toLowerCase()}` : UNGROUPED_KEY;
+  const id = categoryValue(td[MANAGED_CATEGORY_FIELDS[tab]]);
+  return categoryGroupKey(tab, id && categories.some(c => c.id === id) ? id : UNCATEGORIZED_KEY);
 }
 
 /**
- * `tabData` fields that file an entry under a free-text group named `value`.
- * Journal moves set `act` and keep `chapter`; the empty group clears both, since an
- * entry is only ungrouped when it has neither.
- * @param {string} tab
- * @param {string} value
- * @returns {object|null}
- */
-export function freeTextGroupPatch(tab, value) {
-  const name = text(value);
-  if (tab === "characters") return { affiliation: name };
-  if (tab === "journal") return name ? { act: name } : { act: "", chapter: "" };
-  return null;
-}
-
-/**
- * `tabData` fields that file an entry under the group `key`, resolved against the
- * current entries of the tab (free-text keys need an existing member for their value)
- * and the tab's live categories. Uncategorized is never a destination.
+ * `tabData` fields that file an entry under the group `key`, checked against the tab's
+ * live categories. "No category" clears the field; quests reopen as active.
  * @param {string} tab
  * @param {string} key
- * @param {Array<object>} [entries]  Entries of the tab, used for free-text groups.
  * @param {Array<{ id: string }>} [categories]  The tab's live categories.
  * @returns {object|null}  `null` when the key is not a valid destination.
  */
-export function indexGroupPatch(tab, key, entries = [], categories = defaultCategories(tab)) {
-  if (isManagedTab(tab)) {
-    if (tab === "quests" && CLOSED_QUEST_GROUPS.includes(key)) return { questStatus: key };
-    const id = groupCategoryId(tab, key);
-    if (!id || !categories.some(c => c.id === id)) return null;
-    const patch = { [MANAGED_CATEGORY_FIELDS[tab]]: id };
-    return tab === "quests" ? { questStatus: "active", ...patch } : patch;
-  }
-  if (!FREE_TEXT_INDEX_TABS.includes(tab)) return null;
-  if (key === UNGROUPED_KEY) return freeTextGroupPatch(tab, "");
-  const member = entries.find(e => indexGroupKey(e, tab) === key);
-  return member ? freeTextGroupPatch(tab, freeTextValue(tab, member.flags?.tabData)) : null;
-}
-
-/**
- * `tabData` fields that rename the free-text group of one entry to `value`, touching
- * the field the group came from (journal: `act` if set, else `chapter`).
- * @param {string} tab
- * @param {object} tabData  The entry's current tab data.
- * @param {string} value
- * @returns {object|null}
- */
-export function renameGroupPatch(tab, tabData = {}, value) {
-  const name = text(value);
-  if (!name) return null;
-  if (tab === "characters") return { affiliation: name };
-  if (tab === "journal") return text(tabData.act) ? { act: name } : { chapter: name };
-  return null;
+export function indexGroupPatch(tab, key, categories = defaultCategories(tab)) {
+  if (!isManagedTab(tab)) return null;
+  if (tab === "quests" && CLOSED_QUEST_GROUPS.includes(key)) return { questStatus: key };
+  const id = groupCategoryId(tab, key);
+  if (id ? !categories.some(c => c.id === id) : !isUncategorizedKey(tab, key)) return null;
+  const patch = { [MANAGED_CATEGORY_FIELDS[tab]]: id ?? "" };
+  return tab === "quests" ? { questStatus: "active", ...patch } : patch;
 }
 
 /**
@@ -560,86 +516,65 @@ export function planEntryOrder(list, entryId, { anchorId = null, position = "aft
 }
 
 /**
- * Group entries for the minimal Ember-style left index.
- * Category tabs follow the order of their categories (quests: active groups, then
- * completed and failed), with Uncategorized after the categories and only when it holds
- * entries. Free-text groups follow their first entry, with the ungrouped one last.
+ * Group entries for the minimal Ember-style left index, in the order of the tab's
+ * categories (quests: active groups, then completed and failed), with "No category"
+ * after the categories.
  * @param {Array<object>} entries  Entries already filtered for the viewer and sorted.
  * @param {string} tab
  * @param {(key: string) => string} localize
- * @param {{ includeEmpty?: boolean, categories?: Array<{ id: string, label: string|null }> }} [opts]
- *   `includeEmpty` adds empty categories as GM creation targets (never Uncategorized or closed
- *   quests) and the ungrouped group of an empty free-text tab. `categories` is the tab's live list.
+ * @param {{ includeEmpty?: boolean, categories?: Array<{ id: string, label: string|null }>, noneLabel?: string }} [opts]
+ *   `includeEmpty` adds empty categories as GM creation targets (never closed quests), and
+ *   "No category" when the tab has no categories at all. `categories` is the tab's live list;
+ *   `noneLabel` names the "No category" group.
  * @returns {Array<{ key: string, label: string, count: number, items: Array<object>,
- *   closed: boolean, ungrouped: boolean, uncategorized: boolean, categoryId: string|null }>}
+ *   closed: boolean, uncategorized: boolean, categoryId: string|null }>}
  */
-export function groupEntriesForIndex(entries, tab, localize = k => k, { includeEmpty = false, categories = defaultCategories(tab) } = {}) {
+export function groupEntriesForIndex(entries, tab, localize = k => k, {
+  includeEmpty = false, categories = defaultCategories(tab), noneLabel = UNCATEGORIZED_KEY
+} = {}) {
   const map = new Map();
   for (const item of entries) {
     const key = indexGroupKey(item, tab, categories);
-    if (!map.has(key)) map.set(key, { key, items: [], value: freeTextValue(tab, item.flags?.tabData) });
-    map.get(key).items.push(item);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(item);
   }
 
-  const fixed = fixedGroupKeys(tab, categories);
-  let ordered;
-  if (fixed) {
-    ordered = fixed
-      .filter(key => map.has(key) || (includeEmpty && groupCategoryId(tab, key)))
-      .map(key => map.get(key) ?? { key, items: [] });
-  } else {
-    ordered = [...map.values()].sort((a, b) =>
-      Number(a.key === UNGROUPED_KEY) - Number(b.key === UNGROUPED_KEY));
-    // An empty free-text tab still offers one place to create the first entry.
-    if (includeEmpty && !ordered.length) ordered = [{ key: UNGROUPED_KEY, items: [], value: "" }];
-  }
-
-  return ordered.map(g => ({
-    key: g.key,
-    label: groupLabel(tab, g, localize, categories),
-    count: g.items.length,
-    items: g.items,
-    closed: tab === "quests" && CLOSED_QUEST_GROUPS.includes(g.key),
-    ungrouped: g.key === UNGROUPED_KEY,
-    uncategorized: isManagedTab(tab) && !groupCategoryId(tab, g.key) && !CLOSED_QUEST_GROUPS.includes(g.key),
-    categoryId: groupCategoryId(tab, g.key)
-  }));
+  return fixedGroupKeys(tab, categories)
+    .filter(key => map.has(key) || (includeEmpty && (groupCategoryId(tab, key)
+      || (isUncategorizedKey(tab, key) && !categories.length))))
+    .map(key => {
+      const items = map.get(key) ?? [];
+      return {
+        key,
+        label: groupLabel(tab, key, localize, categories, noneLabel),
+        count: items.length,
+        items,
+        closed: tab === "quests" && CLOSED_QUEST_GROUPS.includes(key),
+        uncategorized: isUncategorizedKey(tab, key),
+        categoryId: groupCategoryId(tab, key)
+      };
+    });
 }
 
 /**
- * Every group an entry of the tab can be moved to, in display order: every category
- * (quests: plus completed and failed), or the existing free-text groups plus the ungrouped one.
- * @param {Array<object>} entries  All entries of the tab.
+ * Every group an entry of the tab can be moved to, in display order: every category,
+ * "No category" (quests: then completed and failed).
  * @param {string} tab
  * @param {(key: string) => string} localize
  * @param {Array<{ id: string, label: string|null }>} [categories]  The tab's live categories.
+ * @param {string} [noneLabel]  Name of the "No category" group.
  * @returns {Array<{ key: string, label: string }>}
  */
-export function indexGroupDestinations(entries, tab, localize = k => k, categories = defaultCategories(tab)) {
-  const fixed = fixedGroupKeys(tab, categories);
-  if (fixed) {
-    return fixed
-      .filter(key => groupCategoryId(tab, key) || CLOSED_QUEST_GROUPS.includes(key))
-      .map(key => ({ key, label: groupLabel(tab, { key }, localize, categories) }));
-  }
-  const groups = groupEntriesForIndex(entries, tab, localize).map(g => ({ key: g.key, label: g.label }));
-  if (!groups.some(g => g.key === UNGROUPED_KEY)) {
-    groups.push({ key: UNGROUPED_KEY, label: groupLabel(tab, { key: UNGROUPED_KEY }, localize) });
-  }
-  return groups;
+export function indexGroupDestinations(tab, localize = k => k, categories = defaultCategories(tab), noneLabel = UNCATEGORIZED_KEY) {
+  return fixedGroupKeys(tab, categories)
+    .map(key => ({ key, label: groupLabel(tab, key, localize, categories, noneLabel) }));
 }
 
-function groupLabel(tab, group, localize, categories = defaultCategories(tab)) {
-  if (isManagedTab(tab)) {
-    if (tab === "quests" && CLOSED_QUEST_GROUPS.includes(group.key)) {
-      return localize(`LOREKEEPER.QuestStatus.${group.key}`);
-    }
-    const id = groupCategoryId(tab, group.key);
-    // Active quests need no prefix: closed ones have their own Completed/Failed headings.
-    return (id && categoryLabel(tab, id, categories, localize)) ?? localize("LOREKEEPER.Index.Uncategorized");
-  }
-  if (group.key !== UNGROUPED_KEY) return group.value;
-  return localize(tab === "characters" ? "LOREKEEPER.Groups.Unaffiliated" : "LOREKEEPER.Groups.Chronicle");
+function groupLabel(tab, key, localize, categories, noneLabel) {
+  if (tab === "quests" && CLOSED_QUEST_GROUPS.includes(key)) return localize(`LOREKEEPER.QuestStatus.${key}`);
+  const id = groupCategoryId(tab, key);
+  // Active quests need no prefix: closed ones have their own Completed/Failed headings.
+  return (id && categoryLabel(tab, id, categories, localize)) ?? noneLabel;
 }
 
 /**
@@ -759,10 +694,8 @@ export function matchesSearch(entryView, query, { extra = [] } = {}) {
     entryView.flags?.encounterNote,
     ...(entryView.flags?.tags ?? []),
     ...(entryView.flags?.prepTags ?? []),
-    entryView.flags?.tabData?.act,
     entryView.flags?.tabData?.chapter,
     entryView.flags?.tabData?.giverName,
-    entryView.flags?.tabData?.affiliation,
     entryView.flags?.tabData?.location,
     ...(entryView.blocks ?? []).map(b => `${b.name} ${stripHtml(b.content)}`),
     ...extra

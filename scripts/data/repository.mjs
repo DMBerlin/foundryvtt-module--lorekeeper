@@ -10,11 +10,14 @@ import {
 } from "../constants.mjs";
 import {
   addCategory,
+  axisLabel,
   categoryLabel,
   isManagedTab,
   MANAGED_CATEGORY_FIELDS,
   MANAGED_CATEGORY_TABS,
   moveCategory,
+  noCategoryLabel,
+  normalizeAxis,
   normalizeCategoryList,
   removeCategory,
   renameCategory,
@@ -23,7 +26,6 @@ import {
 } from "./categories.mjs";
 import {
   advanceRevision,
-  FREE_TEXT_INDEX_TABS,
   indexGroupKey,
   indexGroupPatch,
   matchesSearch,
@@ -34,15 +36,13 @@ import {
   normalizeSubItems,
   planEntryOrder,
   projectEntryView,
-  renameGroupPatch,
   resolveDefaultOwnership,
   sortBlocks,
   sortEntries,
-  toggleSecretSection,
-  UNGROUPED_KEY
+  toggleSecretSection
 } from "./helpers.mjs";
 import { emitRevealNotification } from "../socket.mjs";
-import { localize } from "../i18n.mjs";
+import { format, localize } from "../i18n.mjs";
 
 const OWNERSHIP = () => CONST.DOCUMENT_OWNERSHIP_LEVELS;
 
@@ -211,20 +211,38 @@ export function getEntries({ tab, search = "", asPlayer = false } = {}) {
   return tab ? sortEntries(views, tab) : views;
 }
 
+/** The raw category setting of a tab, or `null` before it is registered (early hooks). */
+function storedCategories(tab) {
+  try {
+    return game.settings.get(MODULE_ID, SETTINGS.CATEGORIES[tab]) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * The live categories of a managed tab (Trunk 6.6), stored in a hidden world setting.
+ * The live categories of a tab (Trunk 6.6), stored in a hidden world setting.
  * @param {string} tab
- * @returns {import("./categories.mjs").Category[]}  Empty on free-text tabs.
+ * @returns {import("./categories.mjs").Category[]}  May be empty.
  */
 export function getCategories(tab) {
   if (!isManagedTab(tab)) return [];
-  let stored = null;
-  try {
-    stored = game.settings.get(MODULE_ID, SETTINGS.CATEGORIES[tab]);
-  } catch {
-    // Not registered yet (early hooks): the stock list applies.
-  }
-  return normalizeCategoryList(tab, stored?.list);
+  return normalizeCategoryList(tab, storedCategories(tab)?.list);
+}
+
+/**
+ * What a tab groups by, as the GM named it ("Arc" instead of "Act").
+ * @param {string} tab
+ * @returns {{ custom: string|null, name: string, none: string }}  `custom` is `null` while the
+ *   translated default applies; `none` names the group of entries without a category.
+ */
+export function getCategoryAxis(tab) {
+  const custom = isManagedTab(tab) ? normalizeAxis(storedCategories(tab)?.axis) : null;
+  return {
+    custom,
+    name: axisLabel(tab, custom, localize),
+    none: noCategoryLabel(tab, custom, localize, format)
+  };
 }
 
 /**
@@ -243,6 +261,21 @@ export function countCategoryUsage(tab) {
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return counts;
+}
+
+/**
+ * How many entries the tab's "No category" heading holds (hidden ones included). Closed
+ * quests are left out: they show under Completed or Failed whatever their priority.
+ * @param {string} tab
+ */
+export function countUncategorized(tab) {
+  if (!isManagedTab(tab)) return 0;
+  const ids = new Set(getCategories(tab).map(c => c.id));
+  return categoryMembers(tab).filter(doc => {
+    const tabData = normalizeEntryFlags(doc.flags[MODULE_ID] ?? {}, tab).tabData;
+    if (tab === "quests" && tabData.questStatus !== "active") return false;
+    return !ids.has(tabData[MANAGED_CATEGORY_FIELDS[tab]]);
+  }).length;
 }
 
 /** Every codex entry of a tab, hidden ones included. */
@@ -268,11 +301,19 @@ async function editCategories(tab, op) {
 }
 
 async function commitCategories(tab, op) {
-  const result = op(getCategories(tab));
-  if (result.error || !result.list) return result;
-  await game.settings.set(MODULE_ID, SETTINGS.CATEGORIES[tab], { list: result.list });
+  const list = getCategories(tab);
+  const axis = getCategoryAxis(tab).custom;
+  const result = op(list, axis);
+  if (result.error || (!result.list && !("axis" in result))) return result;
+  await game.settings.set(MODULE_ID, SETTINGS.CATEGORIES[tab], {
+    list: result.list ?? list,
+    axis: "axis" in result ? result.axis : axis
+  });
   return result;
 }
+
+/** Names no category of the tab may take: the heading of entries without one. */
+const reservedNames = tab => [getCategoryAxis(tab).none];
 
 /**
  * Add a category at the end of a tab's list (GM only).
@@ -281,7 +322,7 @@ async function commitCategories(tab, op) {
  * @returns {Promise<{ category?: object, error?: string }>}
  */
 export function createCategory(tab, label) {
-  return editCategories(tab, list => addCategory(tab, list, { id: foundry.utils.randomID(), label }, localize));
+  return editCategories(tab, list => addCategory(tab, list, { id: foundry.utils.randomID(), label }, localize, reservedNames(tab)));
 }
 
 /**
@@ -295,7 +336,7 @@ export function renameCategoryOf(tab, id, label, { expected } = {}) {
   return editCategories(tab, list => {
     // The name the GM saw when the prompt opened: a rename made meanwhile wins.
     if (expected !== undefined && categoryLabel(tab, id, list, localize) !== expected) return { error: "stale" };
-    return renameCategory(tab, list, id, label, localize);
+    return renameCategory(tab, list, id, label, localize, reservedNames(tab));
   });
 }
 
@@ -305,7 +346,25 @@ export function renameCategoryOf(tab, id, label, { expected } = {}) {
  * @param {string} id
  */
 export function resetCategoryOf(tab, id) {
-  return editCategories(tab, list => resetCategoryLabel(tab, list, id, localize));
+  return editCategories(tab, list => resetCategoryLabel(tab, list, id, localize, reservedNames(tab)));
+}
+
+/**
+ * Rename what a tab groups by (GM only); an empty name restores the translated default.
+ * Refused when the new "No …" heading would match a category's name.
+ * @param {string} tab
+ * @param {string} name
+ * @returns {Promise<{ axis?: string|null, error?: string }>}
+ */
+export function renameCategoryAxis(tab, name) {
+  return editCategories(tab, list => {
+    const axis = normalizeAxis(name);
+    const none = noCategoryLabel(tab, axis, localize, format).toLocaleLowerCase();
+    if (list.some(c => categoryLabel(tab, c.id, list, localize).toLocaleLowerCase() === none)) {
+      return { error: "duplicate" };
+    }
+    return { axis };
+  });
 }
 
 /**
@@ -326,7 +385,8 @@ export function moveCategoryOf(tab, id, direction) {
  * and can be retried.
  * @param {string} tab
  * @param {string} id
- * @param {string|null} [targetId]  Required when the category is in use.
+ * @param {string|null} [targetId]  Required when the category is in use; "" leaves the
+ *   entries without a category.
  * @returns {Promise<{ moved?: number, remaining?: number, error?: string }>}
  */
 export async function deleteCategoryOf(tab, id, targetId = null) {
@@ -453,13 +513,10 @@ export class CategoryGoneError extends Error {
 async function writeNewEntry(tab, data) {
   const { tabs } = await ensureFolders();
   const flags = normalizeEntryFlags({ ...data, tab }, tab);
-  // Without a category, a new entry goes under the first live one; a chosen one must still exist.
-  if (isManagedTab(tab)) {
-    const field = MANAGED_CATEGORY_FIELDS[tab];
-    const list = getCategories(tab);
-    if (!flags.tabData[field]) flags.tabData[field] = list[0].id;
-    else if (!list.some(c => c.id === flags.tabData[field])) throw new CategoryGoneError();
-  }
+  // A new entry may have no category; a chosen one must still exist.
+  const field = MANAGED_CATEGORY_FIELDS[tab];
+  const chosen = field && flags.tabData[field];
+  if (chosen && !getCategories(tab).some(c => c.id === chosen)) throw new CategoryGoneError();
 
   const existing = getEntries({ tab });
   const maxSort = existing.reduce((m, e) => Math.max(m, e.sort), 0);
@@ -483,7 +540,7 @@ async function writeNewEntry(tab, data) {
  * @param {string} groupKey
  */
 export function resolveGroupPatch(tab, groupKey) {
-  return indexGroupPatch(tab, groupKey, getEntries({ tab }), getCategories(tab));
+  return indexGroupPatch(tab, groupKey, getCategories(tab));
 }
 
 /**
@@ -513,12 +570,12 @@ async function writeEntry(entryId, data, base) {
   delete merged.lastRevealedAt;
   delete merged.entryRevealedAt;
   delete merged.name;
-  // An editor can only assign a live category; an unknown id it merely kept stays as stored.
+  // An editor can assign a live category or none; an unknown id it merely kept stays as stored.
   const field = MANAGED_CATEGORY_FIELDS[current.tab];
   if (field) {
     const stored = normalizeEntryFlags(current, current.tab).tabData[field];
     const next = merged.tabData[field];
-    if (next !== stored && !getCategories(current.tab).some(c => c.id === next)) throw new CategoryGoneError();
+    if (next && next !== stored && !getCategories(current.tab).some(c => c.id === next)) throw new CategoryGoneError();
   }
 
   return doc.update({
@@ -657,7 +714,7 @@ async function writeMove(entryId, tab, { groupKey, anchorId = null, position = "
   let flags = null;
   // Already filed there: only reorder (never rewrite the member's own spelling).
   if (groupKey != null && groupKey !== keyOf({ flags: doc.flags[MODULE_ID] })) {
-    const patch = indexGroupPatch(tab, groupKey, list, categories);
+    const patch = indexGroupPatch(tab, groupKey, categories);
     if (!patch) return false;
     flags = filedFlags(doc, patch);
   }
@@ -685,31 +742,6 @@ async function writeMove(entryId, tab, { groupKey, anchorId = null, position = "
   if (!updates.length) return false;
   await JournalEntry.updateDocuments(updates);
   return true;
-}
-
-/**
- * Rename a free-text index group (affiliation, act or chapter) on every entry filed
- * under it (GM only). Each entry is re-read in its own queue, so an entry edited or
- * moved meanwhile is left alone.
- * @param {string} tab
- * @param {string} groupKey
- * @param {string} name
- * @returns {Promise<number>} How many entries were renamed.
- */
-export async function renameIndexGroup(tab, groupKey, name) {
-  if (!game.user?.isGM || !FREE_TEXT_INDEX_TABS.includes(tab) || groupKey === UNGROUPED_KEY) return 0;
-  const members = getEntries({ tab }).filter(e => indexGroupKey(e, tab) === groupKey);
-  const results = await Promise.all(members.map(member => withEntryLock(member.id, async () => {
-    const doc = game.journal.get(member.id);
-    const current = doc?.flags?.[MODULE_ID];
-    if (!current || indexGroupKey({ flags: current }, tab) !== groupKey) return false;
-    const patch = renameGroupPatch(tab, current.tabData, name);
-    const flags = patch && filedFlags(doc, patch);
-    if (!flags) return false;
-    await doc.update({ [`flags.${MODULE_ID}`]: flags });
-    return true;
-  })));
-  return results.filter(Boolean).length;
 }
 
 /**

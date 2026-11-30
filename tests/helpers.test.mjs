@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   advanceRevision,
-  freeTextGroupPatch,
   groupEntriesForIndex,
   indexGroupDestinations,
   indexGroupKey,
@@ -16,7 +15,6 @@ import {
   normalizeTabData,
   planEntryOrder,
   projectEntryView,
-  renameGroupPatch,
   resolveDefaultOwnership,
   resolveEffectiveIdentity,
   sortBlocks,
@@ -26,8 +24,11 @@ import {
 } from "../scripts/data/helpers.mjs";
 import {
   addCategory,
+  axisLabel,
   defaultCategories,
   distinctLabels,
+  noCategoryLabel,
+  normalizeAxis,
   normalizeCategoryList,
   removeCategory,
   renameCategory,
@@ -101,7 +102,7 @@ test("matchesSearch searches metadata and stripped block HTML", () => {
   const view = {
     effectiveName: "Eira Egai",
     effectiveSubtitle: "Marcada pelo Fogo Solar",
-    flags: { tags: ["caravancara"], prepTags: ["ep01"], tabData: { affiliation: "Solaris Draco" } },
+    flags: { tags: ["caravancara"], prepTags: ["ep01"], tabData: { location: "Solaris Draco" } },
     blocks: [{ name: "Erupção", content: "<p>Uma chama dourada rompeu seus olhos.</p>" }]
   };
   assert.equal(matchesSearch(view, "dourada"), true);
@@ -124,18 +125,18 @@ test("normalizeEntryFlags sets clean tab defaults", () => {
   assert.deepEqual(flags.tabData.objectives, []);
 });
 
-test("groupEntriesForIndex groups characters by affiliation and counts items", () => {
+test("groupEntriesForIndex groups characters by affiliation category and counts items", () => {
+  const categories = [{ id: "falak", label: "Casa al-Falak" }];
   const chars = [
-    { id: "1", flags: { tabData: { affiliation: "Casa al-Falak" } } },
-    { id: "2", flags: { tabData: { affiliation: "Casa al-Falak" } } },
+    { id: "1", flags: { tabData: { affiliation: "falak" } } },
+    { id: "2", flags: { tabData: { affiliation: "falak" } } },
     { id: "3", flags: { tabData: { affiliation: "" } } }
   ];
-  const groups = groupEntriesForIndex(chars, "characters", k => k);
-  assert.equal(groups.length, 2);
-  assert.equal(groups[0].label, "Casa al-Falak");
-  assert.equal(groups[0].count, 2);
-  assert.equal(groups[1].label, "LOREKEEPER.Groups.Unaffiliated");
-  assert.equal(groups[1].count, 1);
+  const groups = groupEntriesForIndex(chars, "characters", k => k, { categories, noneLabel: "No affiliation" });
+  assert.deepEqual(groups.map(g => [g.key, g.label, g.count, g.uncategorized]), [
+    ["falak", "Casa al-Falak", 2, false],
+    ["uncategorized", "No affiliation", 1, true]
+  ]);
 });
 
 test("groupEntriesForIndex keeps canonical order and adds empty GM targets except closed quests", () => {
@@ -154,24 +155,21 @@ test("groupEntriesForIndex keeps canonical order and adds empty GM targets excep
   assert.deepEqual(threats.map(g => g.key), [...THREAT_TYPES]);
   assert.ok(threats.every(g => g.count === 0));
 
-  assert.deepEqual(groupEntriesForIndex([], "characters", k => k, { includeEmpty: true }).map(g => g.key), ["none"]);
+  // A tab without categories still offers the GM one place to create the first entry.
+  assert.deepEqual(groupEntriesForIndex([], "characters", k => k, { includeEmpty: true }).map(g => g.key), ["uncategorized"]);
   assert.deepEqual(groupEntriesForIndex([], "characters"), []);
+  // With categories, an empty "No category" group is not shown.
+  assert.deepEqual(groupEntriesForIndex([], "journal", k => k, { includeEmpty: true, categories: [{ id: "a1", label: "Act I" }] })
+    .map(g => g.key), ["a1"]);
 });
 
-test("groupEntriesForIndex keys free-text groups by value, never by the rendered label", () => {
-  const chars = [
-    { id: "1", flags: { tabData: { affiliation: "" } } },
-    { id: "2", flags: { tabData: { affiliation: "LOREKEEPER.Groups.Unaffiliated" } } },
-    { id: "3", flags: { tabData: { affiliation: "casa al-falak" } } },
-    { id: "4", flags: { tabData: { affiliation: "Casa al-Falak" } } }
-  ];
-  const groups = groupEntriesForIndex(chars, "characters");
-  assert.deepEqual(groups.map(g => g.key), ["v:lorekeeper.groups.unaffiliated", "v:casa al-falak", "none"]);
-  assert.equal(groups[1].count, 2);
-  assert.equal(groups[2].ungrouped, true);
-
-  const journal = [{ id: "j", flags: { tabData: { act: "", chapter: "Capítulo 1" } } }];
-  assert.equal(indexGroupKey(journal[0], "journal"), "v:capítulo 1");
+test("journal and characters store category ids: legacy free text is not a category", () => {
+  assert.equal(normalizeTabData("journal", { act: "Ato I — Cinzas", chapter: " Capítulo 1 " }).act, "");
+  assert.equal(normalizeTabData("journal", { chapter: " Capítulo 1 " }).chapter, "Capítulo 1");
+  assert.equal(normalizeTabData("characters", { affiliation: "Casa al-Falak" }).affiliation, "");
+  // A chapter alone never files a journal entry: it is display only.
+  assert.equal(indexGroupKey({ flags: { tabData: { act: "", chapter: "Capítulo 1" } } }, "journal", []), "uncategorized");
+  assert.equal(indexGroupKey({ flags: { tabData: { act: "a1" } } }, "journal", [{ id: "a1", label: "Ato I" }]), "a1");
 });
 
 test("index groups seen by a player never reveal hidden entries or empty groups", () => {
@@ -181,7 +179,7 @@ test("index groups seen by a player never reveal hidden entries or empty groups"
   assert.deepEqual(groups.map(g => [g.key, g.count]), [["creature", 1]]);
 });
 
-test("indexGroupPatch files entries under fixed and free-text groups, rejecting unknown keys", () => {
+test("indexGroupPatch files entries under any group, No category clearing the field", () => {
   assert.deepEqual(indexGroupPatch("threats", THREAT_TYPES[1]), { threatType: THREAT_TYPES[1] });
   assert.deepEqual(indexGroupPatch("discoveries", DISCOVERY_CATEGORIES[0]), { subCategory: DISCOVERY_CATEGORIES[0] });
   assert.deepEqual(indexGroupPatch("quests", "active:side"), { questStatus: "active", priority: "side" });
@@ -189,41 +187,38 @@ test("indexGroupPatch files entries under fixed and free-text groups, rejecting 
   assert.equal(indexGroupPatch("quests", "active:ultra"), null);
   assert.equal(indexGroupPatch("threats", "dragon"), null);
 
-  const chars = [{ id: "1", flags: { tabData: { affiliation: "Casa al-Falak" } } }];
-  assert.deepEqual(indexGroupPatch("characters", "v:casa al-falak", chars), { affiliation: "Casa al-Falak" });
-  assert.equal(indexGroupPatch("characters", "v:gone", chars), null);
-  assert.deepEqual(indexGroupPatch("characters", "none", chars), { affiliation: "" });
-  assert.deepEqual(indexGroupPatch("journal", "none"), { act: "", chapter: "" });
-  assert.deepEqual(freeTextGroupPatch("journal", " Ato II "), { act: "Ato II" });
+  assert.deepEqual(indexGroupPatch("threats", "uncategorized"), { threatType: "" });
+  assert.deepEqual(indexGroupPatch("quests", "active:uncategorized"), { questStatus: "active", priority: "" });
+  assert.equal(indexGroupPatch("quests", "uncategorized"), null);
+  const acts = [{ id: "a1", label: "Ato I" }];
+  assert.deepEqual(indexGroupPatch("journal", "a1", acts), { act: "a1" });
+  assert.deepEqual(indexGroupPatch("journal", "uncategorized", acts), { act: "" });
+  assert.deepEqual(indexGroupPatch("characters", "uncategorized", []), { affiliation: "" });
+  assert.equal(indexGroupPatch("characters", "gone", []), null);
 });
 
-test("renameGroupPatch rewrites the field the group came from", () => {
-  assert.deepEqual(renameGroupPatch("journal", { act: "Ato I", chapter: "Cap 1" }, "Ato Um"), { act: "Ato Um" });
-  assert.deepEqual(renameGroupPatch("journal", { act: "", chapter: "Cap 1" }, "Capítulo Um"), { chapter: "Capítulo Um" });
-  assert.deepEqual(renameGroupPatch("characters", {}, "Ordem"), { affiliation: "Ordem" });
-  assert.equal(renameGroupPatch("characters", {}, "   "), null);
-});
-
-test("indexGroupDestinations lists every fixed group, or free-text groups plus the ungrouped one", () => {
-  assert.deepEqual(indexGroupDestinations([], "quests").map(d => d.key), ["active:main", "active:side", "completed", "failed"]);
-  const chars = [{ id: "1", flags: { tabData: { affiliation: "Ordem" } } }];
-  assert.deepEqual(indexGroupDestinations(chars, "characters", k => k), [
-    { key: "v:ordem", label: "Ordem" },
-    { key: "none", label: "LOREKEEPER.Groups.Unaffiliated" }
+test("indexGroupDestinations lists every category, then No category, then closed quests", () => {
+  assert.deepEqual(indexGroupDestinations("quests").map(d => d.key),
+    ["active:main", "active:side", "active:uncategorized", "completed", "failed"]);
+  assert.deepEqual(indexGroupDestinations("characters", k => k, [{ id: "o", label: "Ordem" }], "No affiliation"), [
+    { key: "o", label: "Ordem" },
+    { key: "uncategorized", label: "No affiliation" }
   ]);
+  assert.deepEqual(indexGroupDestinations("journal", k => k, [], "No act"), [{ key: "uncategorized", label: "No act" }]);
 });
 
 test("planEntryOrder keeps other groups and heading order when moving inside a group", () => {
+  const categories = [{ id: "A", label: "A" }, { id: "B", label: "B" }];
   const list = [
     { id: "a1", flags: { tabData: { affiliation: "A" } } },
     { id: "b1", flags: { tabData: { affiliation: "B" } } },
     { id: "a2", flags: { tabData: { affiliation: "A" } } }
   ];
-  const keyOf = e => indexGroupKey(e, "characters");
+  const keyOf = e => indexGroupKey(e, "characters", categories);
   const order = planEntryOrder(list, "a1", { anchorId: "a2", position: "after", keyOf });
   assert.deepEqual(order, ["a2", "b1", "a1"]);
   const byId = Object.fromEntries(list.map(e => [e.id, e]));
-  assert.deepEqual(groupEntriesForIndex(order.map(id => byId[id]), "characters").map(g => g.label), ["A", "B"]);
+  assert.deepEqual(groupEntriesForIndex(order.map(id => byId[id]), "characters", k => k, { categories }).map(g => g.label), ["A", "B"]);
   // Into another group: placed next to the anchor in the full list.
   assert.deepEqual(planEntryOrder(list, "b1", { anchorId: "a1", position: "before", keyOf }), ["b1", "a1", "a2"]);
 });
@@ -524,24 +519,38 @@ test("renaming a built-in back to its stock name stores null; reset refuses a ta
   assert.equal(resetCategoryLabel("threats", taken, "creature", loc).error, "duplicate");
 });
 
-test("the last category cannot be deleted and an in-use delete needs another live target", () => {
-  const one = [{ id: "solo", label: "Solo" }];
-  assert.equal(removeCategory(one, "solo").error, "lastCategory");
+test("the last category can be deleted; an in-use delete needs a live target or none", () => {
+  assert.deepEqual(removeCategory([{ id: "solo", label: "Solo" }], "solo").list, []);
   const list = [{ id: "a", label: "A" }, { id: "b", label: "B" }];
   assert.equal(validateCategoryDeletion(list, "a", null, false), null);
   assert.equal(validateCategoryDeletion(list, "a", null, true), "missing");
   assert.equal(validateCategoryDeletion(list, "a", "a", true), "sameTarget");
   assert.equal(validateCategoryDeletion(list, "a", "gone", true), "missing");
   assert.equal(validateCategoryDeletion(list, "a", "b", true), null);
+  assert.equal(validateCategoryDeletion([{ id: "a", label: "A" }], "a", "", true), null);
 });
 
-test("normalizeCategoryList drops malformed, duplicate and unnamed custom records, never returning empty", () => {
+test("normalizeCategoryList drops malformed, duplicate and unnamed records; a stored empty list stays empty", () => {
   const list = normalizeCategoryList("threats", [
     { id: "creature", label: "" }, { id: "creature", label: "Dup" }, { id: "bad id!", label: "X" },
     { id: "k1", label: "" }, { id: "k2", label: " Cult " }
   ]);
   assert.deepEqual(list, [{ id: "creature", label: null }, { id: "k2", label: "Cult" }]);
-  assert.deepEqual(normalizeCategoryList("threats", []), defaultCategories("threats"));
+  assert.deepEqual(normalizeCategoryList("threats", []), []);
+  assert.deepEqual(normalizeCategoryList("threats", undefined), defaultCategories("threats"));
+  assert.deepEqual(normalizeCategoryList("journal", undefined), []);
+});
+
+test("the axis name is optional and names the No category group", () => {
+  const loc2 = k => ({ "LOREKEEPER.Index.GroupName.journal": "Act", "LOREKEEPER.Index.NoCategory.journal": "No act" }[k] ?? k);
+  const fmt = (k, d) => (k === "LOREKEEPER.Index.NoAxis" ? `No ${d.axis}` : k);
+  assert.equal(normalizeAxis("  Story   arc "), "Story arc");
+  assert.equal(normalizeAxis("   "), null);
+  assert.equal(normalizeAxis(42), null);
+  assert.equal(axisLabel("journal", null, loc2), "Act");
+  assert.equal(axisLabel("journal", "Arc", loc2), "Arc");
+  assert.equal(noCategoryLabel("journal", null, loc2, fmt), "No act");
+  assert.equal(noCategoryLabel("journal", "Arc", loc2, fmt), "No Arc");
 });
 
 test("custom categories set index order; unknown ids keep their value and file under Uncategorized", () => {
@@ -552,15 +561,14 @@ test("custom categories set index order; unknown ids keep their value and file u
     { id: "a", flags: { tabData: { threatType: "creature" } } },
     { id: "b", flags: { tabData: kept } }
   ];
-  const gm = groupEntriesForIndex(entries, "threats", loc, { includeEmpty: true, categories });
-  assert.deepEqual(gm.map(g => [g.key, g.label, g.count]), [["k2", "Cult", 0], ["creature", "Creature", 1], ["uncategorized", "LOREKEEPER.Index.Uncategorized", 1]]);
+  const gm = groupEntriesForIndex(entries, "threats", loc, { includeEmpty: true, categories, noneLabel: "No threat type" });
+  assert.deepEqual(gm.map(g => [g.key, g.label, g.count]), [["k2", "Cult", 0], ["creature", "Creature", 1], ["uncategorized", "No threat type", 1]]);
   assert.equal(gm.at(-1).uncategorized, true);
   // Players never see empty categories.
   assert.deepEqual(groupEntriesForIndex(entries.slice(0, 1), "threats", loc, { categories }).map(g => g.key), ["creature"]);
-  assert.deepEqual(indexGroupDestinations(entries, "threats", loc, categories).map(d => d.key), ["k2", "creature"]);
-  assert.equal(indexGroupPatch("threats", "uncategorized", entries, categories), null);
-  assert.equal(indexGroupPatch("threats", "faction", entries, categories), null);
-  assert.deepEqual(indexGroupPatch("threats", "k2", entries, categories), { threatType: "k2" });
+  assert.deepEqual(indexGroupDestinations("threats", loc, categories).map(d => d.key), ["k2", "creature", "uncategorized"]);
+  assert.equal(indexGroupPatch("threats", "faction", categories), null);
+  assert.deepEqual(indexGroupPatch("threats", "k2", categories), { threatType: "k2" });
 });
 
 test("custom quest priorities group active quests and patch status back to active", () => {
@@ -568,7 +576,7 @@ test("custom quest priorities group active quests and patch status back to activ
   const entry = { id: "q", flags: { tabData: { priority: "urgent", questStatus: "completed" } } };
   assert.equal(indexGroupKey(entry, "quests", categories), "completed");
   assert.equal(indexGroupKey({ flags: { tabData: { priority: "urgent" } } }, "quests", categories), "active:urgent");
-  assert.deepEqual(indexGroupPatch("quests", "active:urgent", [], categories), { questStatus: "active", priority: "urgent" });
+  assert.deepEqual(indexGroupPatch("quests", "active:urgent", categories), { questStatus: "active", priority: "urgent" });
   assert.equal(groupEntriesForIndex([], "quests", k => k, { includeEmpty: true, categories })[0].label, "Urgent");
 });
 
@@ -578,11 +586,12 @@ test("matchesSearch also matches extra terms such as the category label", () => 
   assert.equal(matchesSearch(view, "cult", { extra: ["Cult of Ash"] }), true);
 });
 
-test("category names cannot take the Uncategorized heading's name", () => {
-  const localize = k => (k === "LOREKEEPER.Index.Uncategorized" ? "Uncategorized" : k);
+test("category names cannot take a reserved name such as the No category heading", () => {
   const list = defaultCategories("threats");
-  assert.equal(addCategory("threats", list, { id: "x", label: " uncategorized " }, localize).error, "duplicate");
-  assert.equal(renameCategory("threats", list, list[0].id, "UNCATEGORIZED", localize).error, "duplicate");
+  const reserved = ["No threat type"];
+  assert.equal(addCategory("threats", list, { id: "x", label: " no threat TYPE " }, loc, reserved).error, "duplicate");
+  assert.equal(renameCategory("threats", list, list[0].id, "NO THREAT TYPE", loc, reserved).error, "duplicate");
+  assert.ok(addCategory("threats", list, { id: "x", label: "Uncategorized" }, loc, reserved).list);
 });
 
 test("distinctLabels numbers names that still collide in a chooser", () => {

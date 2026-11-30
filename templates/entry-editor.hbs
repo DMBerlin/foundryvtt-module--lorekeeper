@@ -48,8 +48,12 @@
   {{#if isJournal}}
     <div class="lk-form-grid">
       <div class="lk-form-row">
-        <label for="{{idPrefix}}-act">{{lkLocalize "LOREKEEPER.Fields.Act"}}</label>
-        <input type="text" id="{{idPrefix}}-act" name="act" value="{{tabData.act}}" />
+        <label for="{{idPrefix}}-act">{{categoryName}}</label>
+        <select id="{{idPrefix}}-act" name="act">
+          {{#each categories}}
+            <option value="{{id}}" {{#if (eq id ../categoryValue)}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
       </div>
       <div class="lk-form-row">
         <label for="{{idPrefix}}-chapter">{{lkLocalize "LOREKEEPER.Fields.Chapter"}}</label>
@@ -69,10 +73,10 @@
   {{#if isQuest}}
     <div class="lk-form-grid">
       <div class="lk-form-row">
-        <label for="{{idPrefix}}-priority">{{lkLocalize "LOREKEEPER.Fields.Priority"}}</label>
+        <label for="{{idPrefix}}-priority">{{categoryName}}</label>
         <select id="{{idPrefix}}-priority" name="priority">
-          {{#each questPriorities}}
-            <option value="{{id}}" {{#if (eq id ../tabData.priority)}}selected{{/if}}>{{label}}</option>
+          {{#each categories}}
+            <option value="{{id}}" {{#if (eq id ../categoryValue)}}selected{{/if}}>{{label}}</option>
           {{/each}}
         </select>
       </div>
@@ -120,10 +124,10 @@
   {{#if isDiscovery}}
     <div class="lk-form-grid">
       <div class="lk-form-row">
-        <label for="{{idPrefix}}-subCategory">{{lkLocalize "LOREKEEPER.Fields.Category"}}</label>
+        <label for="{{idPrefix}}-subCategory">{{categoryName}}</label>
         <select id="{{idPrefix}}-subCategory" name="subCategory">
-          {{#each discoveryCategories}}
-            <option value="{{id}}" {{#if (eq id ../tabData.subCategory)}}selected{{/if}}>{{label}}</option>
+          {{#each categories}}
+            <option value="{{id}}" {{#if (eq id ../categoryValue)}}selected{{/if}}>{{label}}</option>
           {{/each}}
         </select>
       </div>
@@ -133,10 +137,10 @@
   {{#if isThreat}}
     <div class="lk-form-grid">
       <div class="lk-form-row">
-        <label for="{{idPrefix}}-threatType">{{lkLocalize "LOREKEEPER.Fields.ThreatType"}}</label>
+        <label for="{{idPrefix}}-threatType">{{categoryName}}</label>
         <select id="{{idPrefix}}-threatType" name="threatType">
-          {{#each threatTypes}}
-            <option value="{{id}}" {{#if (eq id ../tabData.threatType)}}selected{{/if}}>{{label}}</option>
+          {{#each categories}}
+            <option value="{{id}}" {{#if (eq id ../categoryValue)}}selected{{/if}}>{{label}}</option>
           {{/each}}
         </select>
       </div>
@@ -192,8 +196,12 @@
         </select>
       </div>
       <div class="lk-form-row">
-        <label for="{{idPrefix}}-affiliation">{{lkLocalize "LOREKEEPER.Fields.Affiliation"}}</label>
-        <input type="text" id="{{idPrefix}}-affiliation" name="affiliation" value="{{tabData.affiliation}}" />
+        <label for="{{idPrefix}}-affiliation">{{categoryName}}</label>
+        <select id="{{idPrefix}}-affiliation" name="affiliation">
+          {{#each categories}}
+            <option value="{{id}}" {{#if (eq id ../categoryValue)}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
       </div>
       <div class="lk-form-row">
         <label for="{{idPrefix}}-location">{{lkLocalize "LOREKEEPER.Fields.Location"}}</label>

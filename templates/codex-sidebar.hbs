@@ -16,7 +16,7 @@
 
     {{#if hasGroups}}
       {{#each groups}}
-        <section class="lk-index-group {{#if closed}}is-closed{{/if}} {{#unless count}}is-empty{{/unless}}" data-group-key="{{key}}"{{#if dropOnlySelf}} data-drop-only="self"{{/if}} aria-label="{{label}}">
+        <section class="lk-index-group {{#if closed}}is-closed{{/if}} {{#unless count}}is-empty{{/unless}}" data-group-key="{{key}}" aria-label="{{label}}">
           <div class="lk-index-group-head">
             <span class="lk-index-group-title" data-tooltip="{{label}}">{{label}}</span>
             <span class="lk-index-group-tail">

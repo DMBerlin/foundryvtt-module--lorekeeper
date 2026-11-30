@@ -12,7 +12,7 @@ Não edite as seções de versão à mão.
 
 ### Added
 
-- Categorias gerenciadas pelo Mestre em Ameaças, Descobertas e prioridade de Missões: criar, renomear, reordenar, restaurar nome padrão e excluir (movendo as entradas para outra categoria), pelo índice ou pela janela Gerenciar categorias; entradas com categoria inexistente aparecem em Sem categoria em vez de serem reclassificadas em silêncio.
+- Categorias gerenciadas pelo Mestre em todas as abas (ato no Diário, prioridade em Missões, categoria em Descobertas, tipo em Ameaças, afiliação em Personagens): criar, renomear, reordenar, restaurar nome padrão e excluir (movendo as entradas para outra categoria ou para nenhuma), pelo índice ou pela janela Gerenciar categorias; o nome do agrupamento de cada aba pode ser trocado (ex.: Arco em vez de Ato), uma aba pode ficar sem categorias, e entradas sem categoria ou com categoria inexistente aparecem em "Sem …" em vez de serem reclassificadas em silêncio.
 
 ## v0.3.0 - 2026-11-29
 

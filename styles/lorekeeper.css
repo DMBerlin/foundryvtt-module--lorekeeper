@@ -1338,14 +1338,26 @@
 }
 
 .lk-category-intro,
-.lk-category-uncategorized {
+.lk-category-uncategorized,
+.lk-category-empty {
   margin: 0;
   color: var(--lk-text-muted);
   font-size: 0.82rem;
 }
 
-.lk-category-uncategorized {
-  color: var(--lk-accent);
+.lk-category-empty {
+  font-style: italic;
+}
+
+.lk-category-axis {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lk-category-axis-label {
+  color: var(--lk-text-muted);
+  font-size: 0.82rem;
 }
 
 .lk-category-list {

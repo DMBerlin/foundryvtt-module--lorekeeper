@@ -1,4 +1,16 @@
 <div class="lk-category-manager">
+  <div class="lk-category-axis">
+    <span class="lk-category-axis-label">{{lkLocalize "LOREKEEPER.Categories.AxisName"}}</span>
+    <strong class="lk-category-axis-name">{{axisName}}</strong>
+    <button type="button" class="lk-ghost-btn" data-action="renameAxis" aria-label="{{axisRenameLabel}}" data-tooltip {{#if busy}}disabled{{/if}}>
+      <i class="fa-solid fa-pen" aria-hidden="true"></i>
+    </button>
+    {{#if axisCustom}}
+      <button type="button" class="lk-ghost-btn" data-action="resetAxis" aria-label="{{axisResetLabel}}" data-tooltip {{#if busy}}disabled{{/if}}>
+        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+      </button>
+    {{/if}}
+  </div>
   <p class="lk-category-intro">{{intro}}</p>
   <ul class="lk-category-list" aria-label="{{lkLocalize 'LOREKEEPER.Categories.ListLabel'}}">
     {{#each rows}}
@@ -23,13 +35,16 @@
               <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
             </button>
           {{/if}}
-          <button type="button" class="lk-ghost-btn is-danger" data-action="deleteCategory" data-category-id="{{id}}" aria-label="{{deleteLabel}}" data-tooltip {{#unless ../canDelete}}disabled{{/unless}} {{#if ../busy}}disabled{{/if}}>
+          <button type="button" class="lk-ghost-btn is-danger" data-action="deleteCategory" data-category-id="{{id}}" aria-label="{{deleteLabel}}" data-tooltip {{#if ../busy}}disabled{{/if}}>
             <i class="fa-solid fa-trash" aria-hidden="true"></i>
           </button>
         </span>
       </li>
     {{/each}}
   </ul>
+  {{#if empty}}
+    <p class="lk-category-empty">{{lkLocalize "LOREKEEPER.Categories.Empty"}}</p>
+  {{/if}}
   {{#if uncategorized}}
     <p class="lk-category-uncategorized">{{uncategorizedLabel}}</p>
   {{/if}}

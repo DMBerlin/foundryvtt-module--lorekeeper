@@ -207,7 +207,7 @@ Hooks.once("init", () => {
       scope: "world",
       config: false,
       type: Object,
-      default: { list: defaultCategories(tab) },
+      default: { list: defaultCategories(tab), axis: null },
       onChange: () => onCategoriesChanged(tab)
     });
   }

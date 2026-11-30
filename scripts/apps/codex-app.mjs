@@ -8,12 +8,9 @@ import {
 import {
   categoryGroupKey,
   CLOSED_QUEST_GROUPS,
-  FREE_TEXT_INDEX_TABS,
-  freeTextGroupPatch,
   groupEntriesForIndex,
   indexGroupDestinations,
-  indexGroupKey,
-  UNGROUPED_KEY
+  indexGroupKey
 } from "../data/helpers.mjs";
 import { CATEGORY_DIALOG_CLASS, categoryLabel, distinctLabels, isManagedTab } from "../data/categories.mjs";
 import {
@@ -24,13 +21,13 @@ import {
   deleteBlock,
   deleteEntry,
   getCategories,
+  getCategoryAxis,
   getEntries,
   getEntryById,
   getUnreadCounts,
   markEntryRead,
   moveEntry,
   renameCategoryOf,
-  renameIndexGroup,
   reorderBlock,
   resolveGroupPatch,
   setBlockRevealed,
@@ -151,7 +148,6 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Entry dragged within the index (drag data cannot be read during dragover). */
   #dragEntryId = null;
   /** Group the dragged entry came from. */
-  #dragGroupKey = null;
   /** Message for the index live region, announced after the next sidebar render. */
   #announcement = "";
 
@@ -440,7 +436,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #indexGroups(tab, { includeEmpty = false } = {}) {
     return groupEntriesForIndex(getEntries({ tab }), tab, key => localize(key), {
       includeEmpty,
-      categories: getCategories(tab)
+      categories: getCategories(tab),
+      noneLabel: getCategoryAxis(tab).none
     });
   }
 
@@ -533,7 +530,6 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const entryId = item?.dataset.entryId;
     if (!entryId) return;
     this.#dragEntryId = entryId;
-    this.#dragGroupKey = item.closest(".lk-index-group")?.dataset.groupKey ?? null;
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("text/plain", JSON.stringify({
       type: "JournalEntry",
@@ -568,18 +564,9 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       .forEach(el => el.classList.remove("is-drop-target", "is-drop-before", "is-drop-after"));
   }
 
-  /** Uncategorized only takes reorders of its own entries; nothing is filed into it. */
-  #rejectsDrop(group) {
-    return group?.dataset.dropOnly === "self" && group.dataset.groupKey !== this.#dragGroupKey;
-  }
-
   #onIndexDragOver(event) {
     if (!this.#dragEntryId) return;
     this.#clearDropMarks();
-    if (this.#rejectsDrop(event.currentTarget)) {
-      event.dataTransfer.dropEffect = "none";
-      return;
-    }
     event.dataTransfer.dropEffect = "move";
     const placement = this.#dropPlacement(event);
     placement.group.classList.add("is-drop-target");
@@ -592,14 +579,13 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   #endIndexDrag() {
     this.#dragEntryId = null;
-    this.#dragGroupKey = null;
     this.#clearDropMarks();
     this.element?.querySelectorAll(".lk-index-item.is-dragging").forEach(el => el.classList.remove("is-dragging"));
   }
 
   async #onIndexDrop(event) {
     const entryId = this.#dragEntryId;
-    const placement = entryId && !this.#rejectsDrop(event.currentTarget) ? this.#dropPlacement(event) : null;
+    const placement = entryId ? this.#dropPlacement(event) : null;
     this.#endIndexDrag();
     if (!placement || placement.self || !this.#canOrganizeIndex) return;
     await this.#relocateEntry(entryId, {
@@ -622,7 +608,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const categories = getCategories(tab);
     const toKey = groupKey && groupKey !== indexGroupKey(entry, tab, categories) ? groupKey : undefined;
     const destination = toKey
-      ? indexGroupDestinations(getEntries({ tab }), tab, key => localize(key), categories).find(d => d.key === toKey)
+      ? indexGroupDestinations(tab, key => localize(key), categories, getCategoryAxis(tab).none).find(d => d.key === toKey)
       : null;
     if (toKey && !destination) {
       ui.notifications.warn(localize("LOREKEEPER.Index.GroupGone"));
@@ -706,12 +692,12 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       // Group-level controls (create, rename, empty targets) only make sense on the whole tab.
       const canOrganize = isGM && !this.searchQuery;
       if (this.#quickCreate && (this.#quickCreate.tab !== tab || !canOrganize)) this.#quickCreate = null;
-      const freeText = FREE_TEXT_INDEX_TABS.includes(tab);
-      const managed = isManagedTab(tab);
+      const axis = getCategoryAxis(tab);
 
       const groups = groupEntriesForIndex(entries, tab, key => localize(key), {
         includeEmpty: canOrganize,
-        categories: getCategories(tab)
+        categories: getCategories(tab),
+        noneLabel: axis.none
       })
         .map(group => {
           // Arrows move within the group the GM sees, anchored to the visible neighbor.
@@ -731,9 +717,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
           return {
             ...group,
             items,
-            canCreate: canOrganize && !group.closed && !group.uncategorized,
-            renamable: canOrganize && ((freeText && !group.ungrouped) || Boolean(group.categoryId)),
-            dropOnlySelf: group.uncategorized,
+            canCreate: canOrganize && !group.closed,
+            renamable: canOrganize && Boolean(group.categoryId),
             addLabel: format("LOREKEEPER.Index.AddToGroup", { group: group.label }),
             renameLabel: format("LOREKEEPER.Index.RenameGroupOf", { group: group.label }),
             quickCreate,
@@ -746,10 +731,12 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
         activeTab: tab,
         groups,
         hasGroups: groups.length > 0,
-        ruleLabel: localize(`LOREKEEPER.Index.GroupedBy.${tab}`),
-        canNewGroup: canOrganize && (freeText || managed),
-        newGroupLabel: localize(managed ? "LOREKEEPER.Index.NewCategory" : "LOREKEEPER.Index.NewGroup"),
-        canManageCategories: canOrganize && managed,
+        ruleLabel: axis.custom
+          ? format(tab === "quests" ? "LOREKEEPER.Index.GroupedByStatusAnd" : "LOREKEEPER.Index.GroupedByAxis", { axis: axis.custom })
+          : localize(`LOREKEEPER.Index.GroupedBy.${tab}`),
+        canNewGroup: canOrganize,
+        newGroupLabel: localize("LOREKEEPER.Index.NewCategory"),
+        canManageCategories: canOrganize,
         canDrag: isGM
       };
     }
@@ -825,7 +812,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (entry.effectiveSubtitle) parts.push(entry.effectiveSubtitle);
 
     if (entry.flags.tab === "characters") {
-      if (td.affiliation) parts.push(td.affiliation);
+      const category = this.#categoryName("characters", td.affiliation);
+      if (category) parts.push(category);
       if (td.location) parts.push(td.location);
       if (td.disposition && td.disposition !== "neutral") {
         parts.push(localize(`LOREKEEPER.Disposition.${td.disposition}`));
@@ -844,7 +832,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if (entry.effectiveStatus) parts.push(this.#localizeStatus("quests", entry.effectiveStatus));
       if (td.giverName) parts.push(td.giverName);
     } else if (entry.flags.tab === "journal") {
-      if (td.act) parts.push(td.act);
+      const category = this.#categoryName("journal", td.act);
+      if (category) parts.push(category);
       if (td.chapter) parts.push(td.chapter);
       if (td.inGameDate) parts.push(td.inGameDate);
     }
@@ -1012,10 +1001,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const escape = foundry.utils.escapeHTML;
     const categories = getCategories(tab);
     const current = indexGroupKey(entry, tab, categories);
-    const destinations = distinctLabels(indexGroupDestinations(getEntries({ tab }), tab, key => localize(key), categories)
-      // The fallback heading can share its label with a group literally named the same.
-      .map(d => (d.key === UNGROUPED_KEY ? { ...d, label: localize(`LOREKEEPER.Index.Ungrouped.${tab}`) } : d)));
-    // From a group that is not a destination (Uncategorized), nothing is preselected.
+    const destinations = distinctLabels(indexGroupDestinations(tab, key => localize(key), categories, getCategoryAxis(tab).none));
+    // From a group deleted meanwhile, nothing is preselected.
     const placeholder = destinations.some(d => d.key === current) ? ""
       : `<option value="" disabled selected>${escape(localize("LOREKEEPER.Index.ChooseDestination"))}</option>`;
     const options = placeholder + destinations
@@ -1079,51 +1066,11 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     await this.render({ parts: ["sidebar"] });
   }
 
-  /**
-   * Free-text tabs: a group exists through its entries, so a new group starts with one.
-   * Managed tabs: a new category, with an optional first entry.
-   */
+  /** A new category, with an optional first entry. */
   static async #onNewGroup() {
     const tab = this.activeTab;
-    if (!this.#canEditContent) return;
-    if (isManagedTab(tab)) return this.#newCategory(tab);
-    if (!FREE_TEXT_INDEX_TABS.includes(tab)) return;
-    const escape = foundry.utils.escapeHTML;
-    const result = await foundry.applications.api.DialogV2.prompt({
-      window: { title: localize("LOREKEEPER.Index.NewGroup") },
-      content: `<div class="form-group">
-        <label for="lorekeeper-new-group">${escape(localize(`LOREKEEPER.Index.GroupName.${tab}`))}</label>
-        <input id="lorekeeper-new-group" type="text" name="group" required autofocus />
-      </div>
-      <div class="form-group">
-        <label for="lorekeeper-new-group-entry">${escape(localize("LOREKEEPER.Index.FirstEntry"))}</label>
-        <input id="lorekeeper-new-group-entry" type="text" name="name" required />
-      </div>`,
-      ok: {
-        label: localize("LOREKEEPER.Index.Create"),
-        callback: (_event, button) => ({
-          group: button.form.elements.group.value.trim(),
-          name: button.form.elements.name.value.trim()
-        })
-      },
-      rejectClose: false
-    });
-    if (!result) return;
-    if (!result.group || !result.name) {
-      ui.notifications.warn(localize("LOREKEEPER.Index.NewGroupIncomplete"));
-      return;
-    }
-    const patch = freeTextGroupPatch(tab, result.group);
-    const existing = this.#indexGroups(tab)
-      .find(g => !g.ungrouped && g.key === indexGroupKey({ flags: { tabData: patch } }, tab));
-    if (existing) {
-      ui.notifications.warn(format("LOREKEEPER.Index.GroupExists", { group: existing.label }));
-      return;
-    }
-    const doc = await createEntry(tab, { name: result.name, tabData: patch });
-    if (this.activeTab === tab) this.selectedEntryId = doc.id;
-    this.#announcement = format("LOREKEEPER.Index.Created", { name: doc.name });
-    await this.render({ parts: ALL_PARTS });
+    if (!this.#canEditContent || !isManagedTab(tab)) return;
+    return this.#newCategory(tab);
   }
 
   async #newCategory(tab) {
@@ -1132,7 +1079,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       classes: [CATEGORY_DIALOG_CLASS],
       window: { title: localize("LOREKEEPER.Index.NewCategory") },
       content: `<div class="form-group">
-        <label for="lorekeeper-new-group">${escape(localize(`LOREKEEPER.Index.GroupName.${tab}`))}</label>
+        <label for="lorekeeper-new-group">${escape(getCategoryAxis(tab).name)}</label>
         <input id="lorekeeper-new-group" type="text" name="group" maxlength="80" required autofocus />
       </div>
       <div class="form-group">
@@ -1172,48 +1119,11 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     await this.render({ parts: ALL_PARTS });
   }
 
-  /**
-   * Rename a group. Managed tabs rename the category (entries keep its id); free-text tabs
-   * rewrite the field on every entry filed under it.
-   */
+  /** Rename a category from its heading; entries keep its id. */
   static async #onRenameGroup(_ev, target) {
     const tab = this.activeTab;
-    if (!this.#canEditContent) return;
-    const groupKey = target.dataset.groupKey;
-    if (isManagedTab(tab)) return this.#renameCategoryGroup(tab, groupKey);
-    if (!FREE_TEXT_INDEX_TABS.includes(tab)) return;
-    const group = this.#indexGroups(tab).find(g => g.key === groupKey);
-    if (!group || group.ungrouped) return;
-    const escape = foundry.utils.escapeHTML;
-    const name = await foundry.applications.api.DialogV2.prompt({
-      window: { title: format("LOREKEEPER.Index.RenameGroupOf", { group: group.label }) },
-      content: `<div class="form-group">
-        <label for="lorekeeper-rename-group">${escape(localize(`LOREKEEPER.Index.GroupName.${tab}`))}</label>
-        <input id="lorekeeper-rename-group" type="text" name="group" value="${escape(group.label)}" required autofocus />
-      </div>
-      <p class="hint">${escape(format("LOREKEEPER.Index.RenameGroupHint", { count: group.count }))}</p>`,
-      ok: {
-        label: localize("LOREKEEPER.Index.Rename"),
-        callback: (_event, button) => button.form.elements.group.value.trim()
-      },
-      rejectClose: false
-    });
-    if (!name || name === group.label) return;
-    const newKey = indexGroupKey({ flags: { tabData: freeTextGroupPatch(tab, name) } }, tab);
-    const mergeInto = newKey !== groupKey && this.#indexGroups(tab).find(g => g.key === newKey);
-    if (mergeInto) {
-      const merge = await foundry.applications.api.DialogV2.confirm({
-        window: { title: localize("LOREKEEPER.Index.MergeTitle") },
-        content: `<p>${format("LOREKEEPER.Index.MergeGroups", {
-          group: escape(group.label),
-          target: escape(mergeInto.label)
-        })}</p>`
-      });
-      if (!merge) return;
-    }
-    const renamed = await renameIndexGroup(tab, groupKey, name);
-    if (renamed) this.#announcement = format("LOREKEEPER.Index.Renamed", { group: name });
-    await this.render({ parts: ALL_PARTS });
+    if (!this.#canEditContent || !isManagedTab(tab)) return;
+    return this.#renameCategoryGroup(tab, target.dataset.groupKey);
   }
 
   async #renameCategoryGroup(tab, groupKey) {
@@ -1226,7 +1136,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     const name = await promptCategoryName({
       title: format("LOREKEEPER.Index.RenameGroupOf", { group: current }),
-      label: localize(`LOREKEEPER.Index.GroupName.${tab}`),
+      label: getCategoryAxis(tab).name,
       value: current,
       hint: localize("LOREKEEPER.Categories.RenameHint")
     });

@@ -6,7 +6,7 @@ import {
   QUEST_STATUSES,
   THREAT_STATUSES
 } from "../constants.mjs";
-import { CategoryGoneError, createEntry, getCategories, getEntryById, updateEntry } from "../data/repository.mjs";
+import { CategoryGoneError, createEntry, getCategories, getCategoryAxis, getEntryById, updateEntry } from "../data/repository.mjs";
 import { normalizeEntryFlags, parseTagList } from "../data/helpers.mjs";
 import { describeCategories, distinctLabels, isManagedTab, MANAGED_CATEGORY_FIELDS } from "../data/categories.mjs";
 import { localize } from "../i18n.mjs";
@@ -15,17 +15,17 @@ import { LorekeeperEditorBase } from "./editor-base.mjs";
 const options = (ids, prefix) => ids.map(id => ({ id, label: localize(`${prefix}.${id}`) }));
 
 /**
- * Options of a managed category select: the live list, plus the current value as
- * "Uncategorized" when it is not in the list, so saving does not silently refile it.
+ * Options of a managed category select: the live list, then "No category".
  * @param {string} tab
- * @param {string} current
+ * @param {string} stored  The saved entry's value; "" for a new entry.
  */
-function categoryOptions(tab, current) {
+function categoryOptions(tab, stored) {
   const list = describeCategories(tab, getCategories(tab), localize).map(c => ({ id: c.id, label: c.name }));
-  // An unassigned or unknown value shows as Uncategorized until the GM picks a category.
-  if (!list.some(c => c.id === current)) {
-    list.push({ id: current ?? "", label: localize("LOREKEEPER.Index.Uncategorized") });
-  }
+  // An unknown id the entry already stores files under "No category" anyway: keep it as that
+  // option's value so saving another field does not rewrite it. A draft's pick deleted
+  // meanwhile is not kept, so the GM can still save the draft without a category.
+  const unknown = stored && !list.some(c => c.id === stored);
+  list.push({ id: unknown ? stored : "", label: getCategoryAxis(tab).none });
   return distinctLabels(list);
 }
 
@@ -102,14 +102,13 @@ export class LorekeeperEntryEditor extends LorekeeperEditorBase {
       ?? normalizeEntryFlags({ tab: this.tab, tabData: this.defaults?.tabData }, this.tab);
     const values = this.#draft ?? { ...flags, name: existing?.name ?? this.defaults?.name ?? "" };
     const field = MANAGED_CATEGORY_FIELDS[this.tab];
-    if (field && !existing && !this.#draft) {
-      // A new entry starts in the first live category; a draft keeps what the GM chose.
-      const live = getCategories(this.tab);
-      if (!live.some(c => c.id === values.tabData[field])) {
-        values.tabData = { ...values.tabData, [field]: live[0]?.id };
-      }
-    }
-    const categories = field ? categoryOptions(this.tab, values.tabData[field]) : [];
+    const stored = field ? existing?.flags.tabData[field] ?? "" : "";
+    const categories = field ? categoryOptions(this.tab, stored) : [];
+    // A draft pick whose category was deleted falls back to the saved category, else "No category".
+    const isOption = id => categories.some(c => c.id === id);
+    const draftValue = field ? values.tabData[field] ?? "" : "";
+    const categoryValue = isOption(draftValue) ? draftValue
+      : isOption(stored) ? stored : categories.at(-1)?.id ?? "";
     const imageOverridden = Boolean(existing?.effectiveImage && existing.effectiveImage !== flags.image);
 
     return {
@@ -136,10 +135,11 @@ export class LorekeeperEntryEditor extends LorekeeperEditorBase {
       isThreat: this.tab === "threats",
       isCharacter: this.tab === "characters",
       imageModes: options(IMAGE_MODES, "LOREKEEPER.ImageMode"),
-      questPriorities: categories,
+      categoryField: field,
+      categoryName: getCategoryAxis(this.tab).name,
+      categories,
+      categoryValue,
       questStatuses: options(QUEST_STATUSES, "LOREKEEPER.QuestStatus"),
-      discoveryCategories: categories,
-      threatTypes: categories,
       threatStatuses: options(THREAT_STATUSES, "LOREKEEPER.ThreatStatus"),
       characterStatuses: options(CHARACTER_STATUSES, "LOREKEEPER.CharacterStatus"),
       characterDispositions: options(CHARACTER_DISPOSITIONS, "LOREKEEPER.Disposition")
@@ -222,7 +222,7 @@ export class LorekeeperEntryEditor extends LorekeeperEditorBase {
     const tabData = {};
     if (this.tab === "journal") {
       Object.assign(tabData, {
-        act: str("act"),
+        act: raw.act,
         chapter: str("chapter"),
         sessionNumber: Number(raw.sessionNumber) || 1,
         inGameDate: str("inGameDate")
@@ -245,7 +245,7 @@ export class LorekeeperEntryEditor extends LorekeeperEditorBase {
     } else if (this.tab === "characters") {
       Object.assign(tabData, {
         disposition: raw.disposition,
-        affiliation: str("affiliation"),
+        affiliation: raw.affiliation,
         location: str("location")
       });
     }

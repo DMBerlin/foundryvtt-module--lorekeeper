@@ -1,7 +1,8 @@
 import { BLOCK_PAGE_TYPE, MODULE_ID } from "../constants.mjs";
-import { MANAGED_CATEGORY_FIELDS } from "./categories.mjs";
+import { categoryLabel, MANAGED_CATEGORY_FIELDS } from "./categories.mjs";
 import { normalizeEntryFlags } from "./helpers.mjs";
-import { ensureFolders, getCategories, isCodexJournal, withManagedTabLocks } from "./repository.mjs";
+import { createCategory, ensureFolders, getCategories, isCodexJournal, withManagedTabLocks } from "./repository.mjs";
+import { localize } from "../i18n.mjs";
 
 /** Legacy marker: demo entries created before the `demo` provenance flag used this prep tag. */
 const LEGACY_DEMO_TAG = "lk-demo-seed";
@@ -36,6 +37,7 @@ function buildDemoPlan() {
     const isFeatured = i === totalJournal;
     plan.push({
       tab: "journal",
+      categoryName: act,
       revealed: i !== totalJournal - 1,
       sort: (totalJournal + 1 - i) * 100,
       data: {
@@ -47,7 +49,6 @@ function buildDemoPlan() {
         encounterNote: `Registrado no ${act} — Marco ${i}.`,
         tags: ["cronica", `ato-${Math.floor((i - 1) / 6) + 1}`],
         tabData: {
-          act,
           chapter: `Capítulo ${Math.ceil(i / 2)}`,
           sessionNumber: i,
           inGameDate: `Dia ${i * 2} da Lua Rubra`
@@ -121,6 +122,7 @@ function buildDemoPlan() {
     const affiliation = affiliations[(i - 1) % affiliations.length];
     plan.push({
       tab: "characters",
+      categoryName: affiliation,
       revealed: i !== 14,
       sort: i * 100,
       data: {
@@ -134,7 +136,6 @@ function buildDemoPlan() {
         tags: ["npc", affiliation.toLowerCase()],
         tabData: {
           disposition: i % 3 === 0 ? "ally" : i % 3 === 1 ? "wary" : "neutral",
-          affiliation,
           location: "Cidade Alta de Miraya"
         }
       },
@@ -227,6 +228,26 @@ function getDemoDocs() {
 }
 
 /**
+ * Category id of each named plan category, reusing a live one with the same name and
+ * creating the rest. A name that cannot be created leaves its entries without a category.
+ * Runs under the tab locks.
+ * @param {Array<{ tab: string, categoryName?: string }>} plan
+ * @returns {Promise<Map<string, string>>}  `${tab}:${name}` → id ("" when unavailable).
+ */
+async function resolveDemoCategories(plan) {
+  const ids = new Map();
+  for (const { tab, categoryName } of plan) {
+    const key = `${tab}:${categoryName}`;
+    if (!categoryName || ids.has(key)) continue;
+    const list = getCategories(tab);
+    const same = name => name?.toLocaleLowerCase() === categoryName.toLocaleLowerCase();
+    const existing = list.find(c => same(categoryLabel(tab, c.id, list, localize)));
+    ids.set(key, existing?.id ?? (await createCategory(tab, categoryName)).category?.id ?? "");
+  }
+  return ids;
+}
+
+/**
  * Populate the current world with rich Lorekeeper entries for vertical scroll & layout testing (GM only).
  * Batch-creates all entries + embedded pages in a single DB operation and guards against duplicates.
  * @param {{ replace?: boolean }} [opts]
@@ -248,37 +269,39 @@ export async function seedDemoData({ replace = false } = {}) {
     const own = CONST.DOCUMENT_OWNERSHIP_LEVELS;
 
     // Categories resolve and the batch lands under the tab locks, so a delete cannot interleave.
-    const created = await withManagedTabLocks(() => JournalEntry.createDocuments(buildDemoPlan().map(item => {
-      const flags = normalizeEntryFlags({ ...item.data, tab: item.tab }, item.tab);
-      // The plan uses stock ids; the GM may have deleted them, so fall back to the first live category.
-      const field = MANAGED_CATEGORY_FIELDS[item.tab];
-      if (field) {
-        const list = getCategories(item.tab);
-        if (!list.some(c => c.id === flags.tabData[field])) flags.tabData[field] = list[0].id;
-      }
-      if (item.revealed) flags.lastRevealedAt = now;
-      flags.demo = true;
+    const plan = buildDemoPlan();
+    const created = await withManagedTabLocks(async () => {
+      const named = await resolveDemoCategories(plan);
+      return JournalEntry.createDocuments(plan.map(item => {
+        const flags = normalizeEntryFlags({ ...item.data, tab: item.tab }, item.tab);
+        // Journal and Characters name their categories; the rest use stock ids the GM may have deleted.
+        const field = MANAGED_CATEGORY_FIELDS[item.tab];
+        if (item.categoryName) flags.tabData[field] = named.get(`${item.tab}:${item.categoryName}`);
+        else if (!getCategories(item.tab).some(c => c.id === flags.tabData[field])) flags.tabData[field] = "";
+        if (item.revealed) flags.lastRevealedAt = now;
+        flags.demo = true;
 
-      return {
-        name: item.data.name,
-        folder: tabs[item.tab]?.id ?? null,
-        sort: item.sort,
-        ownership: { default: item.revealed ? own.OBSERVER : own.NONE },
-        flags: { [MODULE_ID]: flags },
-        pages: item.blocks.map((blk, idx) => ({
-          name: blk.name,
-          type: BLOCK_PAGE_TYPE,
-          sort: (idx + 1) * 100,
-          ownership: { default: blk.revealed ? own.OBSERVER : own.NONE },
-          system: {
-            content: blk.content,
-            inGameDate: blk.inGameDate ?? "",
-            revealedAt: blk.revealed ? now : null,
-            overrides: { name: "", subtitle: "", image: "", status: "" }
-          }
-        }))
-      };
-    })));
+        return {
+          name: item.data.name,
+          folder: tabs[item.tab]?.id ?? null,
+          sort: item.sort,
+          ownership: { default: item.revealed ? own.OBSERVER : own.NONE },
+          flags: { [MODULE_ID]: flags },
+          pages: item.blocks.map((blk, idx) => ({
+            name: blk.name,
+            type: BLOCK_PAGE_TYPE,
+            sort: (idx + 1) * 100,
+            ownership: { default: blk.revealed ? own.OBSERVER : own.NONE },
+            system: {
+              content: blk.content,
+              inGameDate: blk.inGameDate ?? "",
+              revealedAt: blk.revealed ? now : null,
+              overrides: { name: "", subtitle: "", image: "", status: "" }
+            }
+          }))
+        };
+      }));
+    });
 
     // Created before deleting so a failed replace never leaves the world without demo data.
     if (existing.length) await JournalEntry.deleteDocuments(existing.map(d => d.id));
