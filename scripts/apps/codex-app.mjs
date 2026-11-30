@@ -158,6 +158,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #closeGeneration = 0;
   /** Tab clicked in the header whose body entrance has not played yet (Trunk 7.2). */
   #tabEntrance = null;
+  /** Progress (ms) of entrances cut by this render's part replacement, resumed in `_onRender`. */
+  #entranceCarry = new Map();
 
   #indexDragDrop = new foundry.applications.ux.DragDrop.implementation({
     dragSelector: ".lk-index-item[data-entry-id]",
@@ -383,28 +385,62 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /**
+   * Note how far each body part being replaced had entered, so the new root resumes there:
+   * a data refresh mid-entrance (e.g. the read-marker refresh of the index) must not snap it in.
+   * @inheritDoc
+   */
+  _replaceHTML(result, content, options) {
+    this.#entranceCarry.clear();
+    for (const id of BODY_PARTS) {
+      if (!(id in result)) continue;
+      const root = content.querySelector(`[data-application-part="${id}"]`);
+      if (!root?.classList.contains(PAGE_ENTER_CLASS)) continue;
+      const animation = root.getAnimations().find(a => a.animationName === "lk-page-enter");
+      if (animation?.playState === "finished") continue;
+      this.#entranceCarry.set(id, { tab: root.dataset.lkTab, at: Number(animation?.currentTime) || 0 });
+    }
+    return super._replaceHTML(result, content, options);
+  }
+
+  /**
    * Play the body entrance of a clicked tab in the first render whose detail shows it,
-   * on each body part showing that tab (Trunk 7.2). Data refreshes never create an entrance.
+   * on each body part showing that tab (Trunk 7.2). Data refreshes never create an entrance;
+   * they only resume one they cut.
    * @param {string[]} parts  Parts this render replaced.
    */
   #playTabEntrance(parts) {
+    const rootOf = id => this.element.querySelector(`[data-application-part="${id}"]`);
     const tab = this.#tabEntrance;
-    if (!tab || !parts.includes("detail")) return;
-    const roots = BODY_PARTS.map(id => this.element.querySelector(`[data-application-part="${id}"]`));
-    if (roots[1]?.dataset.lkTab !== tab) return;
-    this.#tabEntrance = null;
-    for (const root of roots) {
-      if (root?.dataset.lkTab !== tab) continue;
-      const done = event => {
-        if (event.target !== root) return;
-        root.classList.remove(PAGE_ENTER_CLASS);
-        root.removeEventListener("animationend", done);
-        root.removeEventListener("animationcancel", done);
-      };
-      root.addEventListener("animationend", done);
-      root.addEventListener("animationcancel", done);
-      root.classList.add(PAGE_ENTER_CLASS);
+    if (tab && parts.includes("detail") && rootOf("detail")?.dataset.lkTab === tab) {
+      this.#tabEntrance = null;
+      this.#entranceCarry.clear();
+      for (const id of BODY_PARTS) this.#animateEntrance(rootOf(id), tab, 0);
+      return;
     }
+    for (const [id, { tab: carried, at }] of this.#entranceCarry) this.#animateEntrance(rootOf(id), carried, at);
+    this.#entranceCarry.clear();
+  }
+
+  /**
+   * Run the entrance on one body part root that shows `tab`, starting `elapsed` ms in.
+   * @param {HTMLElement|null} root
+   * @param {string} tab
+   * @param {number} elapsed
+   */
+  #animateEntrance(root, tab, elapsed) {
+    if (root?.dataset.lkTab !== tab) return;
+    const done = event => {
+      // Animation events bubble from descendants.
+      if (event.target !== root) return;
+      root.classList.remove(PAGE_ENTER_CLASS);
+      root.style.removeProperty("animation-delay");
+      root.removeEventListener("animationend", done);
+      root.removeEventListener("animationcancel", done);
+    };
+    root.addEventListener("animationend", done);
+    root.addEventListener("animationcancel", done);
+    if (elapsed > 0) root.style.animationDelay = `-${Math.round(elapsed)}ms`;
+    root.classList.add(PAGE_ENTER_CLASS);
   }
 
   /**
