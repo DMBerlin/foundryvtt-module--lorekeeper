@@ -27,7 +27,9 @@
       "HideFolderGmName": "Ocultar Pasta Lorekeeper na Sidebar do Mestre",
       "HideFolderGmHint": "Oculta a pasta gerenciada do Lorekeeper na sidebar nativa de Diários para o Mestre (sempre oculta para jogadores).",
       "DiscoverySoundName": "Som de Descoberta",
-      "DiscoverySoundHint": "Reproduz um efeito sonoro sutil quando o Mestre revela uma nova entrada ou atualização."
+      "DiscoverySoundHint": "Reproduz um efeito sonoro sutil quando o Mestre revela uma nova entrada ou atualização.",
+      "OpenSoundName": "Som de Abertura",
+      "OpenSoundHint": "Reproduz um breve som de virar página ao abrir o Lorekeeper. Segue o volume de Interface."
     },
     "Themes": {
       "clay-ember": "Barro & Cinza"

@@ -79,6 +79,7 @@ export const SETTINGS = Object.freeze({
   DISPLAY_MODE: "displayMode",
   HIDE_FOLDER_GM: "hideFolderGm",
   DISCOVERY_SOUND: "discoverySound",
+  OPEN_SOUND: "openSound",
   /** Hidden world settings holding each managed tab's categories (Trunk 6.6). */
   CATEGORIES: Object.freeze({
     journal: "categoriesJournal",

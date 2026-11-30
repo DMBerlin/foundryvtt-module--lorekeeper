@@ -49,6 +49,7 @@ Requires Foundry VTT **v14** (verified on build 14.370).
 | Display mode | Client | Fullscreen or overlay. |
 | Hide folder for GM | World | Also hides the managed folder from the GM's Journal sidebar. |
 | Discovery sound | Client | Plays a short chime when something is revealed. Follows Foundry's *Interface* volume. |
+| Opening sound | Client | Plays a brief page turn when you open the codex. Follows Foundry's *Interface* volume. |
 
 ## Visibility is not secrecy
 Lorekeeper hides locked entries, blocks, objectives and traits **from the interface** using

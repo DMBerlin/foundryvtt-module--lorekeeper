@@ -1,4 +1,5 @@
-import { MODULE_ID, SETTINGS, SOCKET_NAME, TABS } from "./constants.mjs";
+import { SOCKET_NAME, TABS } from "./constants.mjs";
+import { playDiscoveryChime } from "./audio.mjs";
 import { format, localize } from "./i18n.mjs";
 
 const TOAST_LIFETIME_MS = 5500;
@@ -6,37 +7,6 @@ const TOAST_FADE_MS = 320;
 
 let onOpenEntryHandler = null;
 let resolveEntryHandler = null;
-
-/**
- * Play a subtle, warm discovery chime through Foundry's interface audio context,
- * so it honors the user's "Interface" volume slider and needs no external asset.
- */
-function playDiscoveryChime() {
-  if (!game.settings.get(MODULE_ID, SETTINGS.DISCOVERY_SOUND)) return;
-  const ctx = game.audio?.interface;
-  if (!ctx || game.audio.locked) return;
-  try {
-    const now = ctx.currentTime;
-    const output = ctx.gainNode ?? ctx.destination;
-    [392.0, 523.25].forEach((freq, idx) => {
-      const start = now + idx * 0.11;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.08, start + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.55);
-      osc.connect(gain);
-      gain.connect(output);
-      osc.addEventListener("ended", () => gain.disconnect(), { once: true });
-      osc.start(start);
-      osc.stop(start + 0.6);
-    });
-  } catch (err) {
-    console.warn(`${MODULE_ID} | Could not play discovery chime`, err);
-  }
-}
 
 /**
  * Show a clickable toast in the corner of the screen.

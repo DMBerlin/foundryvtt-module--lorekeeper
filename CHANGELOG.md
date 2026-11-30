@@ -10,6 +10,10 @@ Não edite as seções de versão à mão.
 
 ## Unreleased
 
+### Added
+
+- Som breve de virar página ao abrir o Lorekeeper, no volume de Interface do Foundry, com a configuração por cliente Som de Abertura; o sino de descoberta tem prioridade e os dois nunca tocam juntos.
+
 ### Fixed
 
 - Trocar idioma, tema ou modo de exibição logo depois de fechar o Lorekeeper não o reabre mais.

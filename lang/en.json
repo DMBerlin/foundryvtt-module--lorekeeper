@@ -27,7 +27,9 @@
       "HideFolderGmName": "Hide Lorekeeper Folder from GM Sidebar",
       "HideFolderGmHint": "Hides the managed Lorekeeper folder from the native Journal sidebar for the GM (always hidden for players).",
       "DiscoverySoundName": "Discovery Sound",
-      "DiscoverySoundHint": "Play a subtle sound effect when the GM reveals a new Lorekeeper entry or update."
+      "DiscoverySoundHint": "Play a subtle sound effect when the GM reveals a new Lorekeeper entry or update.",
+      "OpenSoundName": "Opening Sound",
+      "OpenSoundHint": "Play a brief page-turn sound when you open the Lorekeeper. Follows the Interface volume."
     },
     "Themes": {
       "clay-ember": "Clay & Ember"

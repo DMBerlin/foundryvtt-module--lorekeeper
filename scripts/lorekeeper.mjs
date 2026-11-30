@@ -20,6 +20,7 @@ import {
 } from "./data/repository.mjs";
 import { localize, syncWorldLanguage } from "./i18n.mjs";
 import { themeRegistry } from "./themes/registry.mjs";
+import { preloadOpenSound } from "./audio.mjs";
 import { registerSocket } from "./socket.mjs";
 import { LorekeeperApp } from "./apps/codex-app.mjs";
 import { LorekeeperBlockPageSheet } from "./apps/block-page-sheet.mjs";
@@ -202,6 +203,16 @@ Hooks.once("init", () => {
     default: true
   });
 
+  game.settings.register(MODULE_ID, SETTINGS.OPEN_SOUND, {
+    name: "LOREKEEPER.Settings.OpenSoundName",
+    hint: "LOREKEEPER.Settings.OpenSoundHint",
+    scope: "client",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: value => value && preloadOpenSound()
+  });
+
   // Managed categories (Trunk 6.6): world-scoped, so only GMs can write them; edited in the codex.
   for (const tab of MANAGED_CATEGORY_TABS) {
     game.settings.register(MODULE_ID, SETTINGS.CATEGORIES[tab], {
@@ -318,5 +329,6 @@ Hooks.once("ready", async () => {
   rememberAllViewers();
   await dropLegacyReadState().catch(err => console.error(`${MODULE_ID} | Failed to drop legacy read state`, err));
   updateControlBadge();
+  preloadOpenSound();
   console.log(`${MODULE_ID} | Lorekeeper v${game.modules.get(MODULE_ID)?.version ?? "?"} ready.`);
 });

@@ -41,6 +41,7 @@ import { LorekeeperCategoryManager, notifyCategoryError, promptCategoryName } fr
 import { format, hasKey, localize } from "../i18n.mjs";
 import { holdKeyUntilRelease, runModuleBinding } from "../keyboard.mjs";
 import { applyTheme } from "../themes/registry.mjs";
+import { isChimeSounding, playOpenSound } from "../audio.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const ART_PILLAR_TABS = new Set(["discoveries", "threats", "characters"]);
@@ -150,6 +151,8 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Group the dragged entry came from. */
   /** Message for the index live region, announced after the next sidebar render. */
   #announcement = "";
+  /** Advanced synchronously by every close request; an opening cue only plays while it holds. */
+  #closeGeneration = 0;
 
   #indexDragDrop = new foundry.applications.ux.DragDrop.implementation({
     dragSelector: ".lk-index-item[data-entry-id]",
@@ -196,6 +199,13 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
+    const stamp = options.lkOpenStamp;
+    if (stamp) {
+      playOpenSound({
+        isCurrent: () => stamp.generation === this.#closeGeneration,
+        chimeAtRequest: stamp.chime
+      });
+    }
     const active = document.activeElement;
     this.#opener = active && active !== document.body ? active : null;
     // Native secret reveal buttons dispatch "change"; persist them to the block's system.content.
@@ -293,7 +303,11 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
    * workspace here as well.
    * @inheritDoc
    */
-  async render(options, _options) {
+  async render(options = {}, _options = {}) {
+    options = typeof options === "boolean" ? { ..._options, force: options } : { ...options };
+    // Foundry decides inside its render queue which request opens the codex, so stamp each
+    // request with what was true when it was made (Trunk 7.1).
+    options.lkOpenStamp ??= { generation: this.#closeGeneration, chime: isChimeSounding() };
     try {
       return await super.render(options, _options);
     } catch (err) {
@@ -639,6 +653,15 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (focus) {
       this.element?.querySelector(`#lorekeeper-codex-entry-${CSS.escape(entryId)}`)?.focus({ preventScroll: false });
     }
+  }
+
+  /**
+   * Cancel any pending opening cue before core queues the close (Trunk 7.1).
+   * @inheritDoc
+   */
+  async close(options) {
+    this.#closeGeneration += 1;
+    return super.close(options);
   }
 
   _onClose(options) {
