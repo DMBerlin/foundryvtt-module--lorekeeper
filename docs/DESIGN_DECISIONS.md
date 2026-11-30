@@ -104,7 +104,7 @@
 
   They split on the index controls and on deleting a category that holds entries. The user chose both entry points (index controls plus a manager dialog) and deletion with reassignment. After using the managed tabs, the user extended them to Characters and Journal so every tab works the same way, with a tab allowed to have no categories, new entries starting without one, and an editable grouping name.
 
-### Trunk 7 — Codex Ambience *(accepted, not implemented)*
+### Trunk 7 — Codex Ambience *(implemented)*
 - **Problem:** opening the codex and switching tabs are instant and silent, so the codex feels like a settings window more than a book being opened. Two small cues add presence without slowing play: a page-turn sound when the codex opens, and a short entrance motion for the page body when the reader switches tabs.
 - **7.1 Opening sound (accepted):**
   - **Trigger:** each time the codex goes from closed to open, for any entry point (keybinding, scene control, `api.open`/`toggle`/`openEntry`, toast click). It is played from `_onFirstRender`, which ApplicationV2 runs once per open, so re-renders of an open codex (settings `onChange`, data hooks, player preview) never play it. `force: true` is reserved for deliberate opens: the settings callbacks that refresh an open codex (language, theme, display mode) render without `force`, because a forced refresh queued just after `close()` would otherwise reopen the codex, and play the cue, without anyone opening it. Closing is silent.
