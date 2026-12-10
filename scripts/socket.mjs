@@ -9,7 +9,7 @@ let onOpenEntryHandler = null;
 let resolveEntryHandler = null;
 
 /**
- * Show a clickable toast in the corner of the screen.
+ * Show a clickable toast at the top center of the screen.
  * @param {{ entryId: string, tab: string, name: string }} payload
  */
 export function showDiscoveryToast({ entryId, tab, name }) {
