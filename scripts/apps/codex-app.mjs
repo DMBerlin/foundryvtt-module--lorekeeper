@@ -25,6 +25,8 @@ import {
   getEntries,
   getEntryById,
   getUnreadCounts,
+  hideBlockFromAll,
+  hideEntryFromAll,
   markEntryRead,
   moveEntry,
   renameCategoryOf,
@@ -35,6 +37,7 @@ import {
   toggleBlockSecret,
   toggleSubItemRevealed
 } from "../data/repository.mjs";
+import { LorekeeperEditorBase } from "./editor-base.mjs";
 import { LorekeeperEntryEditor } from "./entry-editor.mjs";
 import { LorekeeperBlockEditor } from "./block-editor.mjs";
 import { LorekeeperCategoryManager, notifyCategoryError, promptCategoryName } from "./category-manager.mjs";
@@ -97,6 +100,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       editEntry: LorekeeperApp.#onEditEntry,
       deleteEntry: LorekeeperApp.#onDeleteEntry,
       toggleRevealEntry: LorekeeperApp.#onToggleRevealEntry,
+      hideEntryFromAll: LorekeeperApp.#onHideEntryFromAll,
       moveEntryUp: LorekeeperApp.#onMoveEntryUp,
       moveEntryDown: LorekeeperApp.#onMoveEntryDown,
       moveEntryTo: LorekeeperApp.#onMoveEntryTo,
@@ -108,6 +112,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       editBlock: LorekeeperApp.#onEditBlock,
       deleteBlock: LorekeeperApp.#onDeleteBlock,
       toggleRevealBlock: LorekeeperApp.#onToggleRevealBlock,
+      hideBlockFromAll: LorekeeperApp.#onHideBlockFromAll,
       moveBlockUp: LorekeeperApp.#onMoveBlockUp,
       moveBlockDown: LorekeeperApp.#onMoveBlockDown,
       cycleObjective: LorekeeperApp.#onCycleObjective,
@@ -235,6 +240,12 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       toggleBlockSecret(page, event.target.secret?.id)
         .catch(err => console.error(`${MODULE_ID} | Failed to toggle secret`, err));
     });
+  }
+
+  /** Never let enriched block HTML invoke privileged Codex `data-action` handlers. */
+  _onClickAction(event, target) {
+    if (target?.closest?.(".lk-block-content")) return;
+    return super._onClickAction(event, target);
   }
 
   /** Whether the viewer edits content here: a real GM outside the player preview. */
@@ -844,6 +855,9 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
             selected: e.id === this.selectedEntryId,
             prevId: list[index - 1]?.id ?? "",
             nextId: list[index + 1]?.id ?? "",
+            sharedWithHint: e.sharedWith?.length
+              ? format("LOREKEEPER.Labels.SharedWithHint", { names: e.sharedWith.join(", ") })
+              : "",
             rightMeta: tab === "threats"
               ? this.#localizeStatus("threats", e.effectiveStatus)
               : (tab === "journal" || tab === "quests") && e.blocks.length > 0
@@ -906,6 +920,12 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
           ...block,
           isFirst: idx === 0,
           isLast: idx === entry.blocks.length - 1,
+          sharedWithLabel: block.sharedWith?.length
+            ? format("LOREKEEPER.Labels.SharedWith", { count: block.sharedWith.length })
+            : "",
+          sharedWithHint: block.sharedWith?.length
+            ? format("LOREKEEPER.Labels.SharedWithHint", { names: block.sharedWith.join(", ") })
+            : "",
           enrichedContent: await enrichHtml(block.content, doc?.pages.get(block.id), isGM),
           hasOverrides: Boolean(
             block.overrides.name ||
@@ -927,6 +947,12 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
         ...base,
         entry: {
           ...entry,
+          sharedWithLabel: entry.sharedWith?.length
+            ? format("LOREKEEPER.Labels.SharedWith", { count: entry.sharedWith.length })
+            : "",
+          sharedWithHint: entry.sharedWith?.length
+            ? format("LOREKEEPER.Labels.SharedWithHint", { names: entry.sharedWith.join(", ") })
+            : "",
           flags: { ...entry.flags, tabData: { ...tabData, objectives } },
           metaLine: metaParts.join(" · "),
           statusLabel: this.#localizeStatus(entry.flags.tab, entry.effectiveStatus),
@@ -1043,7 +1069,11 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.playerPreview = true;
       this.#quickCreate = null;
       this.#announcement = "";
+      LorekeeperEditorBase.closeAll();
       LorekeeperCategoryManager.closeAll();
+      for (const app of [...foundry.applications.instances.values()]) {
+        if (app.options.classes?.includes("lorekeeper-move-dialog")) app.close();
+      }
       const live = this.element?.querySelector(":scope > [data-lk-announce]");
       if (live) live.textContent = "";
     } else {
@@ -1109,6 +1139,14 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     await this.render({ parts: ALL_PARTS });
   }
 
+  static async #onHideEntryFromAll(_ev, target) {
+    if (!this.#canEditContent) return;
+    const entryId = target.dataset.entryId || this.selectedEntryId;
+    if (!entryId) return;
+    await hideEntryFromAll(entryId);
+    await this.render({ parts: ALL_PARTS });
+  }
+
   static async #onMoveEntryUp(_ev, target) {
     await this.#nudgeEntry(target, "before");
   }
@@ -1147,6 +1185,7 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
       .map(d => `<option value="${escape(d.key)}"${d.key === current ? " selected" : ""}>${escape(d.label)}</option>`)
       .join("");
     const groupKey = await foundry.applications.api.DialogV2.prompt({
+      classes: ["lorekeeper-move-dialog"],
       window: { title: format("LOREKEEPER.Index.MoveToTitle", { name: entry.effectiveName }) },
       content: `<div class="form-group">
         <label for="lorekeeper-move-destination">${escape(localize("LOREKEEPER.Index.Destination"))}</label>
@@ -1333,6 +1372,14 @@ export class LorekeeperApp extends HandlebarsApplicationMixin(ApplicationV2) {
     await setBlockRevealed(this.selectedEntryId, blockId, !block.revealed, {
       silent: this.silentMode
     });
+    await this.render({ parts: ALL_PARTS });
+  }
+
+  static async #onHideBlockFromAll(_ev, target) {
+    if (!this.#canEditContent || !this.selectedEntryId) return;
+    const blockId = target.dataset.blockId;
+    if (!blockId) return;
+    await hideBlockFromAll(this.selectedEntryId, blockId);
     await this.render({ parts: ALL_PARTS });
   }
 

@@ -512,6 +512,10 @@
   color: var(--lk-text-dim);
 }
 
+.lk-hidden-folder {
+  display: none !important;
+}
+
 /* Detail Container: subgrid aligning reading column to exact viewport center + symmetric art pillar */
 .lk-detail-layout {
   grid-area: detail;

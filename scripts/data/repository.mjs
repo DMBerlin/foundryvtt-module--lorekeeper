@@ -35,8 +35,11 @@ import {
   normalizeEntryFlags,
   normalizeSubItems,
   planEntryOrder,
+  preserveSecretStates,
   projectEntryView,
   resolveDefaultOwnership,
+  resolveEffectiveIdentity,
+  sanitizePlayerEnrichers,
   sortBlocks,
   sortEntries,
   toggleSecretSection
@@ -146,6 +149,59 @@ function stripSecretsWithDom(html) {
 }
 
 /**
+ * Resolve a Foundry UUID for player-facing enricher sanitization (`@Embed` / `@UUID`).
+ * Never calls `toEntryView` recursively; computes `effectiveName` directly from visible blocks.
+ * @param {string} uuid
+ * @param {{ asPlayer?: boolean, relativeTo?: object|null }} [opts]
+ * @returns {{ visible: boolean, label?: string }|null}
+ */
+function resolvePlayerEnricherTarget(uuid, { asPlayer = false, relativeTo = null } = {}) {
+  let doc = null;
+  try {
+    doc = fromUuidSync(uuid, { relative: relativeTo ?? undefined });
+  } catch {
+    return null;
+  }
+  if (!doc || typeof doc.testUserPermission !== "function") return null;
+  const parentVisible = doc.parent && typeof doc.parent.testUserPermission === "function"
+    ? canView(doc.parent, asPlayer)
+    : true;
+  const visible = parentVisible && canView(doc, asPlayer);
+  if (!visible) return { visible: false };
+  if (isCodexJournal(doc)) {
+    const flags = normalizeEntryFlags(doc.flags?.[MODULE_ID] ?? {}, doc.flags?.[MODULE_ID]?.tab);
+    const visibleBlocks = doc.pages.contents
+      .filter(p => p.type === BLOCK_PAGE_TYPE && canView(p, asPlayer))
+      .map(p => ({ sort: p.sort, revealed: true, overrides: p.system?.overrides ?? {} }));
+    const identity = resolveEffectiveIdentity({ name: doc.name, flags }, visibleBlocks);
+    return { visible: true, label: identity.name };
+  }
+  return { visible: true };
+}
+
+/**
+ * Strip locked `@Embed`s, strip `secrets` options on visible `@Embed`s, and mask unlabeled
+ * `@UUID` links to locked documents before player-facing rendering or search.
+ * @param {string} html
+ * @param {{ asPlayer?: boolean, relativeTo?: object|null }} [opts]
+ * @returns {string}
+ */
+export function sanitizeBlockContentForPlayer(html, { asPlayer = false, relativeTo = null } = {}) {
+  return sanitizePlayerEnrichers(
+    html,
+    uuid => resolvePlayerEnricherTarget(uuid, { asPlayer, relativeTo }),
+    { lockedLabel: localize("LOREKEEPER.Labels.Locked") }
+  );
+}
+
+/** Non-GM users who can currently see a document, returned as display names. */
+function playerViewerNames(doc) {
+  return game.users
+    .filter(u => !u.isGM && doc.testUserPermission(u, "OBSERVER"))
+    .map(u => u.name);
+}
+
+/**
  * Convert a Lorekeeper JournalEntry into the view model for the current viewer.
  * @param {JournalEntry} doc
  * @param {{ isGM: boolean, asPlayer: boolean, userLastRead: Record<string, number> }} ctx
@@ -159,6 +215,7 @@ function toEntryView(doc, { isGM, asPlayer, userLastRead }) {
       sort: p.sort,
       revealed: isRevealedOwnership(p),
       visible: canView(p, asPlayer),
+      sharedWith: isGM && !isRevealedOwnership(p) ? playerViewerNames(p) : [],
       system: p.system,
       grants: p.flags?.[MODULE_ID]?.grants
     }));
@@ -170,10 +227,17 @@ function toEntryView(doc, { isGM, asPlayer, userLastRead }) {
     sort: doc.sort,
     revealed: isRevealedOwnership(doc),
     visible: canView(doc, asPlayer),
+    sharedWith: isGM && !isRevealedOwnership(doc) ? playerViewerNames(doc) : [],
     flags: doc.flags?.[MODULE_ID] ?? {},
     grants: doc.flags?.[MODULE_ID]?.grants,
     pages
-  }, { isGM, userId: game.user?.id, readState: userLastRead?.[doc.id], stripSecrets: stripSecretsWithDom });
+  }, {
+    isGM,
+    userId: game.user?.id,
+    readState: userLastRead?.[doc.id],
+    stripSecrets: stripSecretsWithDom,
+    sanitizeEnrichers: isGM ? null : html => sanitizeBlockContentForPlayer(html, { asPlayer, relativeTo: doc })
+  });
 }
 
 function viewerContext(asPlayer) {
@@ -643,6 +707,49 @@ export async function toggleBlockSecret(page, secretId) {
 }
 
 /**
+ * Build an ownership update that hides a document from every non-GM user, resetting
+ * `ownership.default` to NONE and removing per-user non-GM grants.
+ * @param {JournalEntry|JournalEntryPage} doc
+ */
+function hideFromAllOwnershipUpdate(doc) {
+  const update = { "ownership.default": OWNERSHIP().NONE };
+  for (const userId of Object.keys(doc.ownership ?? {})) {
+    if (userId === "default") continue;
+    const user = game.users.get(userId);
+    if (user?.isGM) continue;
+    update[`ownership.${userId}`] = _del;
+  }
+  return update;
+}
+
+/**
+ * Hide an entry from everyone, clearing individual non-GM ownership grants as well (GM only).
+ * @param {string} entryId
+ */
+export async function hideEntryFromAll(entryId) {
+  if (!game.user?.isGM) return;
+  return withEntryLock(entryId, async () => {
+    const doc = game.journal.get(entryId);
+    if (!doc) return;
+    await doc.update(hideFromAllOwnershipUpdate(doc));
+  });
+}
+
+/**
+ * Hide a progressive block from everyone, clearing individual non-GM grants as well (GM only).
+ * @param {string} entryId
+ * @param {string} blockId
+ */
+export async function hideBlockFromAll(entryId, blockId) {
+  if (!game.user?.isGM) return;
+  return withEntryLock(entryId, async () => {
+    const page = game.journal.get(entryId)?.pages.get(blockId);
+    if (!page) return;
+    await page.update(hideFromAllOwnershipUpdate(page));
+  });
+}
+
+/**
  * Reveal or hide an entire entry (GM only).
  * @param {string} entryId
  * @param {boolean} revealed
@@ -793,16 +900,20 @@ async function writeBlock(entryId, blockId, draft, base) {
   const doc = game.journal.get(entryId);
   const page = doc?.pages.get(blockId);
   if (!page) return null;
+  const currentContent = page.system.content ?? "";
   const data = mergeEdit(base, draft, {
     name: page.name,
     inGameDate: page.system.inGameDate ?? "",
-    content: page.system.content ?? "",
+    content: currentContent,
     overrides: { ...page.system.overrides }
   });
+  const mergedContent = base !== undefined
+    ? preserveSecretStates(data.content, base.content, currentContent)
+    : String(data.content ?? currentContent);
 
   return page.update({
     name: String(data.name ?? page.name).trim() || page.name,
-    "system.content": String(data.content ?? page.system.content ?? ""),
+    "system.content": mergedContent,
     "system.inGameDate": String(data.inGameDate ?? ""),
     "system.overrides": {
       name: String(data.overrides?.name ?? "").trim(),

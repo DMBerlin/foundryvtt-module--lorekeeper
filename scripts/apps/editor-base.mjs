@@ -50,10 +50,18 @@ export class LorekeeperEditorBase extends HandlebarsApplicationMixin(Application
     }
   }
 
+  /** Close every open Lorekeeper editor window (entering Player Preview). */
+  static closeAll() {
+    for (const app of [...LorekeeperEditorBase.#open.values()]) {
+      app.close();
+    }
+  }
+
   /** @inheritDoc */
   _onRender(context, options) {
     super._onRender(context, options);
     applyTheme(this.element);
+    if (foundry.applications.instances.get("lorekeeper-codex")?.playerPreview) this.close();
   }
 
   /** @inheritDoc */

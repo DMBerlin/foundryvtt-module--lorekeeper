@@ -15,6 +15,11 @@
             <h2 class="lk-entry-heading">{{entry.effectiveName}}</h2>
             {{#unless entry.revealed}}
               <span class="lk-muted-flag"><i class="fa-solid fa-lock" aria-hidden="true"></i> {{lkLocalize "LOREKEEPER.Labels.Hidden"}}</span>
+              {{#if entry.sharedWithLabel}}
+                <span class="lk-muted-flag is-gold" data-tooltip="{{entry.sharedWithHint}}">
+                  <i class="fa-solid fa-user-check" aria-hidden="true"></i> {{entry.sharedWithLabel}}
+                </span>
+              {{/if}}
             {{/unless}}
             {{#if entry.hasFutureOverrides}}
               <span class="lk-muted-flag is-gold" data-tooltip="{{lkLocalize 'LOREKEEPER.Labels.FutureOverridesHint'}}">
@@ -33,6 +38,12 @@
                 <i class="fa-solid {{#if entry.revealed}}fa-eye-slash{{else}}fa-eye{{/if}}" aria-hidden="true"></i>
                 <span>{{#if entry.revealed}}{{lkLocalize "LOREKEEPER.Actions.Hide"}}{{else}}{{lkLocalize "LOREKEEPER.Actions.Reveal"}}{{/if}}</span>
               </button>
+              {{#if entry.sharedWithLabel}}
+                <button type="button" class="lk-quiet-action" data-action="hideEntryFromAll" data-entry-id="{{entry.id}}" data-tooltip="{{entry.sharedWithHint}}">
+                  <i class="fa-solid fa-user-slash" aria-hidden="true"></i>
+                  <span>{{lkLocalize "LOREKEEPER.Actions.HideFromAll"}}</span>
+                </button>
+              {{/if}}
               <button type="button" class="lk-quiet-action" data-action="editEntry" data-entry-id="{{entry.id}}">
                 <i class="fa-solid fa-pen" aria-hidden="true"></i>
                 <span>{{lkLocalize "LOREKEEPER.Actions.Edit"}}</span>
@@ -120,6 +131,11 @@
                     {{#if isNew}}<span class="lk-new-label">{{lkLocalize "LOREKEEPER.Labels.New"}}</span>{{/if}}
                     {{#unless revealed}}
                       <span class="lk-muted-flag"><i class="fa-solid fa-lock" aria-hidden="true"></i> {{lkLocalize "LOREKEEPER.Labels.Locked"}}</span>
+                      {{#if sharedWithLabel}}
+                        <span class="lk-muted-flag is-gold" data-tooltip="{{sharedWithHint}}">
+                          <i class="fa-solid fa-user-check" aria-hidden="true"></i> {{sharedWithLabel}}
+                        </span>
+                      {{/if}}
                     {{/unless}}
                     {{#if (and ../isGM hasOverrides)}}
                       <span class="lk-muted-flag is-gold"><i class="fa-solid fa-mask" aria-hidden="true"></i> {{lkLocalize "LOREKEEPER.Labels.HasOverrides"}}</span>
@@ -138,6 +154,18 @@
                       >
                         <i class="fa-solid {{#if revealed}}fa-eye{{else}}fa-eye-slash{{/if}}" aria-hidden="true"></i>
                       </button>
+                      {{#if sharedWithLabel}}
+                        <button
+                          type="button"
+                          class="lk-ghost-btn"
+                          data-action="hideBlockFromAll"
+                          data-block-id="{{id}}"
+                          aria-label="{{lkLocalize 'LOREKEEPER.Actions.HideFromAll'}}"
+                          data-tooltip="{{lkLocalize 'LOREKEEPER.Actions.HideFromAll'}} · {{sharedWithHint}}"
+                        >
+                          <i class="fa-solid fa-user-slash" aria-hidden="true"></i>
+                        </button>
+                      {{/if}}
                       {{#unless isFirst}}
                         <button type="button" class="lk-ghost-btn" data-action="moveBlockUp" data-block-id="{{id}}" aria-label="{{lkLocalize 'LOREKEEPER.Actions.MoveUp'}}" data-tooltip>
                           <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>

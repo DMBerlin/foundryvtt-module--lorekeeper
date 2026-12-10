@@ -52,7 +52,13 @@
                   {{#if (or unread (not revealed))}}
                     <span class="lk-index-marks">
                       {{#if unread}}<span class="lk-unread-dot" aria-hidden="true"></span><span class="lk-sr-only">{{lkLocalize "LOREKEEPER.Labels.Unread"}}</span>{{/if}}
-                      {{#unless revealed}}<i class="fa-solid fa-lock lk-lock-icon" aria-hidden="true"></i><span class="lk-sr-only">{{lkLocalize "LOREKEEPER.Labels.Hidden"}}</span>{{/unless}}
+                      {{#unless revealed}}
+                        {{#if sharedWithHint}}
+                          <i class="fa-solid fa-user-lock lk-lock-icon" aria-hidden="true" data-tooltip="{{sharedWithHint}}"></i><span class="lk-sr-only">{{sharedWithHint}}</span>
+                        {{else}}
+                          <i class="fa-solid fa-lock lk-lock-icon" aria-hidden="true"></i><span class="lk-sr-only">{{lkLocalize "LOREKEEPER.Labels.Hidden"}}</span>
+                        {{/if}}
+                      {{/unless}}
                     </span>
                   {{/if}}
                   <span class="lk-index-name">{{effectiveName}}</span>

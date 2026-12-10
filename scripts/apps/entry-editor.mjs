@@ -181,9 +181,9 @@ export class LorekeeperEntryEditor extends LorekeeperEditorBase {
     this.#captureDraft();
     const id = foundry.utils.randomID();
     if (this.tab === "quests") {
-      this.draftSubItems.push({ id, text: "", status: "active", revealed: true });
+      this.draftSubItems.push({ id, text: "", status: "active", revealed: false });
     } else if (this.tab === "threats") {
-      this.draftSubItems.push({ id, label: "", text: "", revealed: true });
+      this.draftSubItems.push({ id, label: "", text: "", revealed: false });
     }
     this.render();
   }

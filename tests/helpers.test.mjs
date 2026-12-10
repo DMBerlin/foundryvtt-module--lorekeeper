@@ -14,9 +14,11 @@ import {
   normalizeSubItems,
   normalizeTabData,
   planEntryOrder,
+  preserveSecretStates,
   projectEntryView,
   resolveDefaultOwnership,
   resolveEffectiveIdentity,
+  sanitizePlayerEnrichers,
   sortBlocks,
   sortEntries,
   stripSecretSections,
@@ -609,4 +611,92 @@ test("non-string category values are malformed, never a live id", () => {
   assert.equal(normalizeTabData("threats", { threatType: ["creature"] }).threatType, "");
   assert.equal(normalizeTabData("threats", { threatType: " creature " }).threatType, "creature");
   assert.equal(indexGroupKey({ flags: { tabData: { threatType: ["creature"] } } }, "threats"), indexGroupKey({ flags: { tabData: {} } }, "threats"));
+});
+
+test("sanitizePlayerEnrichers blocks locked embeds, strips embed secrets, and masks locked UUID links", () => {
+  const targets = {
+    "JournalEntryPage.locked": { visible: false },
+    "JournalEntryPage.open": { visible: true },
+    "JournalEntry.masked": { visible: true, label: "The Stranger" },
+    "JournalEntry.secret": { visible: false }
+  };
+  const resolve = uuid => targets[uuid] ?? null;
+
+  const html = [
+    "@Embed[JournalEntryPage.locked caption=false]",
+    "@Embed[JournalEntryPage.open inline secrets=true]",
+    "@UUID[JournalEntry.secret]",
+    "@UUID[JournalEntry.secret]{rumored figure}",
+    "@UUID[JournalEntry.masked]"
+  ].join(" | ");
+
+  const out = sanitizePlayerEnrichers(html, resolve, { lockedLabel: "Locked" });
+  assert.equal(out.includes("JournalEntryPage.locked"), false);
+  assert.equal(out.includes("@Embed[JournalEntryPage.open inline]"), true);
+  assert.equal(out.includes("secrets"), false);
+  assert.equal(out.includes("JournalEntry.secret"), false);
+  assert.equal(out.includes("Locked"), true);
+  assert.equal(out.includes("rumored figure"), true);
+  assert.equal(out.includes("@UUID[JournalEntry.masked]{The Stranger}"), true);
+});
+
+test("preserveSecretStates keeps concurrent secret visibility toggles when saving a stale draft", () => {
+  const base = '<p>Intro</p><section class="secret revealed" id="s1"><p>Clue</p></section>';
+  const current = '<p>Intro</p><section class="secret" id="s1"><p>Clue</p></section>';
+  const draft = '<p>Edited intro</p><section class="secret revealed" id="s1"><p>Clue</p></section>';
+
+  const merged = preserveSecretStates(draft, base, current);
+  assert.equal(merged, '<p>Edited intro</p><section class="secret" id="s1"><p>Clue</p></section>');
+  // Unchanged current preserves the draft as-is.
+  assert.equal(preserveSecretStates(draft, base, base), draft);
+});
+
+test("player search does not match masked base name while GM search still does", () => {
+  const raw = {
+    id: "e1",
+    name: "Count Vlad (Vampire)",
+    revealed: true,
+    visible: true,
+    flags: { tab: "characters" },
+    pages: [{ id: "b1", name: "Intro", sort: 100, revealed: true, visible: true, system: { overrides: { name: "Lord Alucard" } } }]
+  };
+  const playerView = projectEntryView(raw, { isGM: false });
+  const gmView = projectEntryView(raw, { isGM: true });
+
+  assert.equal(matchesSearch(playerView, "vampire"), false);
+  assert.equal(matchesSearch(playerView, "alucard"), true);
+  assert.equal(matchesSearch(gmView, "vampire"), true);
+});
+
+test("projectEntryView exposes sharedWith only to the GM on hidden entries and blocks", () => {
+  const raw = {
+    id: "e1",
+    name: "Secret Plan",
+    revealed: false,
+    visible: true,
+    sharedWith: ["Alice"],
+    flags: { tab: "journal" },
+    pages: [{ id: "b1", name: "Note", sort: 100, revealed: false, visible: true, sharedWith: ["Alice"], system: {} }]
+  };
+  const gmView = projectEntryView(raw, { isGM: true });
+  const playerView = projectEntryView(raw, { isGM: false });
+
+  assert.deepEqual(gmView.sharedWith, ["Alice"]);
+  assert.deepEqual(gmView.blocks[0].sharedWith, ["Alice"]);
+  assert.deepEqual(playerView.sharedWith, []);
+  assert.deepEqual(playerView.blocks[0].sharedWith, []);
+});
+
+test("indexGroupKey groups quests by effectiveStatus when overridden by a revealed block", () => {
+  const raw = {
+    id: "q1",
+    name: "Find the Relic",
+    revealed: true,
+    visible: true,
+    flags: { tab: "quests", tabData: { priority: "main", questStatus: "active" } },
+    pages: [{ id: "b1", name: "Ending", sort: 100, revealed: true, visible: true, system: { overrides: { status: "completed" } } }]
+  };
+  const view = projectEntryView(raw, { isGM: false });
+  assert.equal(view.effectiveStatus, "completed");
+  assert.equal(indexGroupKey(view, "quests"), "completed");
 });

@@ -10,6 +10,17 @@ Não edite as seções de versão à mão.
 
 ## Unreleased
 
+### Fixed
+
+- Pré-visualização de Jogador fecha automaticamente editores abertos do Mestre e diálogos de movimentação; a busca de jogadores não encontra mais nomes base mascarados por identidade evolutiva.
+- Salvar um bloco preserva alterações concorrentes em seções secretas; missões agrupam pelo status efetivo, a pasta nativa usa classe CSS dedicada e cliques em ações dentro do conteúdo de blocos são ignorados.
+
+### Security
+
+- Sanitiza enriquecedores @Embed e @UUID para jogadores: remove embeds de páginas trancadas, bloqueia opções de segredos em embeds visíveis, mascara links sem rótulo para documentos trancados e aplica o nome efetivo de entradas visíveis.
+- Entradas e blocos ocultos que ainda possuem permissões individuais exibem indicador com os jogadores com acesso e a ação Ocultar de todos para revogar permissões individuais.
+- Blocos criados pelo Journal nativo nascem trancados por padrão, novos objetivos e traços nascem ocultos e a folha nativa de bloco restringe segredos apenas ao Mestre.
+
 ## v0.5.0 - 2026-11-30
 
 **Compatibilidade:** Foundry VTT (mínimo 14, verificado 14.370)

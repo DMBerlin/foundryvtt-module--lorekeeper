@@ -1,5 +1,5 @@
 import { MODULE_ID } from "../constants.mjs";
-import { toggleBlockSecret } from "../data/repository.mjs";
+import { sanitizeBlockContentForPlayer, toggleBlockSecret } from "../data/repository.mjs";
 
 const { JournalEntryPageHandlebarsSheet } = foundry.applications.sheets.journal;
 
@@ -30,9 +30,13 @@ export class LorekeeperBlockPageSheet extends JournalEntryPageHandlebarsSheet {
     context.system = system;
     context.systemFields = system.schema.fields;
     if (this.isView) {
-      context.enriched = await foundry.applications.ux.TextEditor.implementation.enrichHTML(system.content, {
+      const isGM = Boolean(game.user?.isGM);
+      const html = isGM
+        ? system.content
+        : sanitizeBlockContentForPlayer(system.content, { relativeTo: this.page });
+      context.enriched = await foundry.applications.ux.TextEditor.implementation.enrichHTML(html, {
         relativeTo: this.page,
-        secrets: this.page.isOwner
+        secrets: isGM
       });
     }
   }

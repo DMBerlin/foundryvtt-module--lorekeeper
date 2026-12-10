@@ -281,7 +281,17 @@ Hooks.on("renderJournalDirectory", (_app, root) => {
   const folderId = getRootFolderId();
   if (!folderId) return;
   const el = root.querySelector(`.folder[data-folder-id="${folderId}"]`);
-  if (el) el.style.display = "none";
+  if (el) el.classList.add("lk-hidden-folder");
+});
+
+// Blocks created from Foundry's native Journal sheet inherit parent ownership by default;
+// lock them so drafts inside an already-revealed entry never leak immediately.
+Hooks.on("preCreateJournalEntryPage", (page, data) => {
+  if (page.type !== BLOCK_PAGE_TYPE) return;
+  const defaultOwn = data?.ownership?.default;
+  if (defaultOwn === undefined || defaultOwn === CONST.DOCUMENT_OWNERSHIP_LEVELS.INHERIT) {
+    page.updateSource({ "ownership.default": CONST.DOCUMENT_OWNERSHIP_LEVELS.NONE });
+  }
 });
 
 // Live refresh on document mutations

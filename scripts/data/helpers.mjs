@@ -283,6 +283,90 @@ export function toggleSecretSection(content, id) {
   });
 }
 
+const SECRET_TAG_WITH_ID = /<section\b[^>]*>/gi;
+
+/**
+ * Map every `<section class="secret..." id="...">` in `html` to its revealed boolean.
+ * @param {string} html
+ * @returns {Map<string, boolean>}
+ */
+function secretStatesById(html) {
+  const map = new Map();
+  for (const match of String(html ?? "").matchAll(SECRET_TAG_WITH_ID)) {
+    const tag = match[0];
+    const classes = (/\sclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tag) ?? []).slice(1).join(" ").split(/\s+/);
+    if (!classes.includes("secret")) continue;
+    const id = (/\sid\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tag) ?? []).slice(1).find(Boolean);
+    if (id) map.set(id, classes.includes("revealed"));
+  }
+  return map;
+}
+
+/**
+ * Preserve secret-section visibility toggles made outside the editor while a draft was open.
+ * If a secret's revealed state changed between `baseHtml` and `currentHtml` and `draftHtml`
+ * still has `baseHtml`'s state for that id, apply `currentHtml`'s state to `draftHtml`.
+ * @param {string} draftHtml
+ * @param {string} baseHtml
+ * @param {string} currentHtml
+ * @returns {string}
+ */
+export function preserveSecretStates(draftHtml, baseHtml, currentHtml) {
+  const baseStates = secretStatesById(baseHtml);
+  const currentStates = secretStatesById(currentHtml);
+  if (!currentStates.size) return String(draftHtml ?? "");
+  const draftStates = secretStatesById(draftHtml);
+  let out = String(draftHtml ?? "");
+  for (const [id, currentRevealed] of currentStates) {
+    if (!baseStates.has(id) || !draftStates.has(id)) continue;
+    const baseRevealed = baseStates.get(id);
+    if (currentRevealed !== baseRevealed && draftStates.get(id) === baseRevealed) {
+      out = toggleSecretSection(out, id);
+    }
+  }
+  return out;
+}
+
+const EMBED_ENRICHER = /@Embed\[([^\]]+)\](?:\{([^}]*)\})?/gi;
+const UUID_ENRICHER = /@UUID\[([^\]]+)\](?:\{([^}]*)\})?/gi;
+
+/**
+ * Sanitize Foundry `@Embed` and `@UUID` enrichers for player-facing HTML so locked
+ * documents cannot be embedded or have their base names disclosed by Foundry's enricher.
+ * @param {string} html
+ * @param {(uuid: string) => { visible: boolean, label?: string }|null} resolveTarget
+ * @param {{ lockedLabel?: string }} [opts]
+ * @returns {string}
+ */
+export function sanitizePlayerEnrichers(html, resolveTarget, { lockedLabel = "???" } = {}) {
+  if (typeof resolveTarget !== "function") return String(html ?? "");
+  let out = String(html ?? "");
+  out = out.replace(EMBED_ENRICHER, (match, body, label) => {
+    const trimmed = String(body ?? "").trim();
+    const firstSpace = trimmed.search(/\s/);
+    const uuid = firstSpace >= 0 ? trimmed.slice(0, firstSpace) : trimmed;
+    const rest = firstSpace >= 0 ? trimmed.slice(firstSpace) : "";
+    const target = uuid ? resolveTarget(uuid) : null;
+    if (!target || !target.visible) return "";
+    // Never let an embed option re-enable secret rendering for players.
+    const cleanRest = rest.replace(/\s+secrets(?:=\S+)?(?=\s|$)/gi, "");
+    const suffix = label !== undefined ? `{${label}}` : "";
+    return `@Embed[${uuid}${cleanRest}]${suffix}`;
+  });
+  out = out.replace(UUID_ENRICHER, (match, rawUuid, label) => {
+    const uuid = String(rawUuid ?? "").trim();
+    const target = uuid ? resolveTarget(uuid) : null;
+    if (target && !target.visible) {
+      return label !== undefined && label.trim() ? label : lockedLabel;
+    }
+    if (target && target.visible && target.label && !label) {
+      return `@UUID[${uuid}]{${target.label}}`;
+    }
+    return match;
+  });
+  return out;
+}
+
 /**
  * Entry revision to commit for a block revealed with `candidate`, never moving
  * backwards past `current` (another reveal may have committed in between).
@@ -456,7 +540,7 @@ export function isUncategorizedKey(tab, key) {
 export function indexGroupKey(entry, tab, categories = defaultCategories(tab)) {
   const td = entry?.flags?.tabData ?? {};
   if (tab === "quests") {
-    const status = pick(td.questStatus, QUEST_STATUSES, QUEST_STATUSES[0]);
+    const status = pick(entry?.effectiveStatus || td.questStatus, QUEST_STATUSES, QUEST_STATUSES[0]);
     if (status !== "active") return status;
   }
   const id = categoryValue(td[MANAGED_CATEGORY_FIELDS[tab]]);
@@ -688,7 +772,7 @@ export function matchesSearch(entryView, query, { extra = [] } = {}) {
 
   const haystack = [
     entryView.effectiveName,
-    entryView.name,
+    entryView.isGM !== false ? entryView.name : null,
     entryView.effectiveSubtitle,
     entryView.flags?.firstImpression,
     entryView.flags?.encounterNote,
@@ -731,7 +815,13 @@ export function matchesSearch(entryView, query, { extra = [] } = {}) {
  *   `stripSecrets` removes unrevealed secrets from player content; the client passes a DOM-based
  *   version with Foundry's own selector, the default is a dependency-free fallback for Node.
  */
-export function projectEntryView(raw, { isGM, userId, readState, stripSecrets = stripSecretSections }) {
+export function projectEntryView(raw, {
+  isGM,
+  userId,
+  readState,
+  stripSecrets = stripSecretSections,
+  sanitizeEnrichers = null
+}) {
   const flags = normalizeEntryFlags(raw.flags ?? {}, raw.flags?.tab);
   const entryRevealedAt = viewerRevision(flags.entryRevealedAt, raw.grants, userId);
   const read = normalizeReadState(readState);
@@ -742,16 +832,21 @@ export function projectEntryView(raw, { isGM, userId, readState, stripSecrets = 
       .map(p => {
         const sys = p.system ?? {};
         const revealedAt = viewerRevision(sys.revealedAt, p.grants, userId);
+        const rawContent = String(sys.content ?? "");
+        const playerContent = sanitizeEnrichers
+          ? String(sanitizeEnrichers(String(stripSecrets(rawContent))))
+          : String(stripSecrets(rawContent));
         return {
           id: p.id,
           name: String(p.name ?? ""),
           sort: Number(p.sort ?? 0),
           // A player only gets blocks they can see, including ones shared with them alone.
           revealed: isGM ? Boolean(p.revealed) : true,
+          sharedWith: isGM && !p.revealed ? [...(p.sharedWith ?? [])] : [],
           isNew: Boolean(isGM ? p.revealed : p.visible) && revealedAt > (read.blocks.get(p.id) ?? read.fallback),
           inGameDate: String(sys.inGameDate ?? ""),
           revealedAt,
-          content: isGM ? String(sys.content ?? "") : String(stripSecrets(String(sys.content ?? ""))),
+          content: isGM ? rawContent : playerContent,
           overrides: {
             name: text(sys.overrides?.name),
             subtitle: text(sys.overrides?.subtitle),
@@ -787,9 +882,11 @@ export function projectEntryView(raw, { isGM, userId, readState, stripSecrets = 
   return {
     id: raw.id,
     uuid: raw.uuid ?? "",
+    isGM: Boolean(isGM),
     name: String(raw.name ?? ""),
     sort: Number(raw.sort ?? 0),
     revealed: Boolean(isGM ? raw.revealed : raw.visible),
+    sharedWith: isGM && !raw.revealed ? [...(raw.sharedWith ?? [])] : [],
     revision,
     readMarker,
     unread: entryVisible && (entryRevealedAt > read.entry || blocks.some(b => b.isNew)),
