@@ -10,6 +10,10 @@ Não edite as seções de versão à mão.
 
 ## Unreleased
 
+## v0.6.0 - 2026-12-10
+
+**Compatibilidade:** Foundry VTT (mínimo 14, verificado 14.370)
+
 ### Fixed
 
 - Pré-visualização de Jogador fecha automaticamente editores abertos do Mestre e diálogos de movimentação; a busca de jogadores não encontra mais nomes base mascarados por identidade evolutiva.
