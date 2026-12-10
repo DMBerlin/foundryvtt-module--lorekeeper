@@ -10,6 +10,10 @@ Não edite as seções de versão à mão.
 
 ## Unreleased
 
+## v0.7.0 - 2026-12-10
+
+**Compatibilidade:** Foundry VTT (mínimo 14, verificado 14.370)
+
 ### Changed
 
 - Toast de revelação movido do canto inferior direito para o centro superior da tela para evitar conflito com o chat e outros elementos da interface, respeitando as notificações nativas do Foundry.
